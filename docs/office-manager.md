@@ -358,3 +358,21 @@ while the existing Supabase project is ap-south-1. Configure the existing Vercel
 functions in bom1 (Mumbai) to colocate repeated database calls. This is one region,
 not an additional server or plan activation. Validate the deployed route header;
 logged-out redirect timing is not a substitute for authenticated save timing.
+
+### Mac-independent incoming invoice preview
+
+The finance-admin payrun checks its existing authorised, read-only work Gmail
+connection independently of the Mac. It uses the selected cycle's Perth start
+for a bounded receipt search, verifies the connected mailbox, and extracts
+issuer, buyer ABN, invoice number, work dates and total from supported text
+PDFs. It labels exact-period matches, cross-period claims and possible
+revisions without using the invoice issue/printed due date as the work date.
+Identical sources are deduplicated; uncertain, unreadable, or unsupported sources
+retain a link to the original email. The preview distinguishes incomplete scans.
+
+This is an on-open comparison, not persistent intake or continual polling.
+It never attaches an amount to a payment record, changes a status, accepts
+bank details, stores invoices, or sends mail. Paid history and the Mac-synced
+register remain unchanged. Live images, scanned PDFs, spreadsheets, broader
+document layouts, durable source versions and full compact Mac UI parity still
+need their own end-to-end verification before describing this as a replacement.
