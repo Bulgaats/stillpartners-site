@@ -1,0 +1,100 @@
+import 'server-only';
+import {createHash} from 'node:crypto';
+import {getResolvedPDFJS} from 'unpdf';
+import {gmailGet,gmailToken,flattenParts,type GmailPart} from './cloud/gmail';
+import {alreadySaved,gmailInvoiceQuery,parseHostedInvoiceText,reviewAgainstRegister,type ParsedClaim} from './hosted-intake-rules';
+import type {InvoiceSnapshot} from './invoice-snapshot';
+
+const account='work@stillpartners.net';
+const buyerAbn='62687072420';
+const maxBytes=2*1024*1024;
+async function textFromPdf(bytes:Buffer){
+ const {getDocument}=await getResolvedPDFJS();
+ const task=getDocument({data:Uint8Array.from(bytes),useWasm:false,stopAtErrors:true});
+ try{
+  const pdf=await task.promise;
+  if(pdf.numPages>8)return '';
+  const lines:string[]=[];
+  for(let i=1;i<=pdf.numPages;i++){
+   const page=await pdf.getPage(i),content=await page.getTextContent();
+   const rows:{y:number;items:{x:number;end:number;text:string}[]}[]=[];
+   for(const item of content.items){
+    if(!('str' in item)||!item.str.trim())continue;
+    const x=item.transform[4],y=item.transform[5];
+    let row=rows.find(r=>Math.abs(r.y-y)<2);
+    if(!row){row={y,items:[]};rows.push(row);}
+    row.items.push({x,end:x+item.width,text:item.str.trim()});
+   }
+   for(const row of rows.sort((a,b)=>b.y-a.y)){
+    let line='',end=-Infinity;
+    for(const item of row.items.sort((a,b)=>a.x-b.x)){
+     if(line)line+=item.x-end>18?'    ':' ';
+     line+=item.text;end=item.end;
+    }
+    lines.push(line);
+    if(lines.length>800)return '';
+   }
+  }
+  return lines.join('\n');
+ }finally{await task.destroy();}
+}
+type Candidate={key:string;filename:string;source:string;reason:string;claim:ParsedClaim|null;inCycle:boolean;hash?:string};
+type Listing={messages?:{id:string}[];nextPageToken?:string};
+export async function inspectHostedIntake(owner:string,from:string,to:string,snapshot:InvoiceSnapshot|null){
+ const token=await gmailToken(owner);
+ const profile=await gmailGet(token,'profile');
+ if(String(profile.emailAddress??'').toLowerCase()!==account)throw new Error('Wrong mailbox');
+ const docs=snapshot?.documents??[],ids:string[]=[];let curs:string|undefined;
+ for(let n=0;n<3;n++){
+  const page:Listing=await gmailGet(token,'messages',{q:gmailInvoiceQuery(from),maxResults:'20',...(curs?{pageToken:curs}:{})});
+  ids.push(...(page.messages??[]).map(m=>m.id).filter(id=>/^[a-f0-9]{12,64}$/i.test(id)));
+  curs=page.nextPageToken;
+  if(!curs)break;
+ }
+ async function read(id:string):Promise<Candidate[]>{
+  const source='https://mail.google.com/mail/u/work@stillpartners.net/#all/'+id;
+  const mail=await gmailGet(token,'messages/'+id,{format:'full'});
+  const parts=flattenParts(mail.payload as GmailPart).filter(p=>!!p.body&&(p.filename||p.mimeType?.startsWith('image/')));
+  if(!parts.length){
+   if(docs.some(d=>d.source.endsWith('/'+id)))return [];
+   return [{key:id,source,filename:'Имэйлийн текст',claim:null,reason:'Инвойсын хавсралт алга. Имэйлийг нээж шалгана уу.',inCycle:false}];
+  }
+  const output:Candidate[]=[];
+  for(const part of parts.slice(0,12)){
+   const filename=(part.filename??'').slice(0,180),key=id+':'+(part.partId??'');
+   if((!filename||parts.filter(p=>p.filename===filename).length===1)&&alreadySaved(docs,id,filename,parts.length))continue;
+   const base={key,source,filename:filename||'Имэйлд хавсаргасан зураг',claim:null,inCycle:false};
+   if(part.mimeType!=='application/pdf'||(part.body?.size??0)>maxBytes){
+    output.push({...base,reason:'Эх баримтын төрөл эсвэл хэмжээ автомат уншилтад тохирохгүй.'});continue;
+   }
+   try{
+    const encoded=part.body?.data??(part.body?.attachmentId?(await gmailGet(token,'messages/'+id+'/attachments/'+encodeURIComponent(part.body.attachmentId))).data:null);
+    if(typeof encoded!=='string'||encoded.length>maxBytes*1.4)throw new Error('Unavailable PDF');
+    const bytes=Buffer.from(encoded,'base64url');
+    if(bytes.length>maxBytes)throw new Error('Oversize PDF');
+    const hash=createHash('sha256').update(bytes).digest('hex');
+    if(docs.some(d=>d.sourceHash===hash))continue;
+    const claim=parseHostedInvoiceText(await textFromPdf(bytes),buyerAbn);
+    if(!claim){output.push({...base,reason:'Эх баримтын огноо, нийлүүлэгч, эсвэл дүнг найдвартай ялгаагүй.'});continue;}
+    const decision=reviewAgainstRegister(docs,claim,hash);
+    if(decision==='duplicate')continue;
+    const inCycle=claim.from>=from&&claim.to<=to;
+    const crosses=claim.from<=to&&claim.to>=from&&!inCycle;
+    output.push({...base,claim,hash,inCycle,reason:decision==='revision'?'Ижил төстэй бүртгэл байна. Давхар тооцоогүй.':crosses?'Хоёр мөчлөг дамнасан.':inCycle?'Энэ мөчлөгийн шинэ баримт. Төлбөрийн бүртгэлд хараахан ороогүй.':'Сонгосон мөчлөгөөс өөр ажил.'});
+   }catch{output.push({...base,reason:'PDF-ийг уншиж чадсангүй. Эх хувийг нээж шалгана уу.'});}
+  }
+  if(parts.length>12)output.push({key:id+':more',source,filename:'Нэмэлт хавсралтууд',claim:null,inCycle:false,reason:'Үлдсэн хавсралтуудыг эх имэйлээс үзнэ үү.'});
+  return output;
+ }
+ const unique=[...new Set(ids)],rows:Candidate[]=[];let failures=0;
+ for(let i=0;i<unique.length;i+=6){
+  const batch=await Promise.allSettled(unique.slice(i,i+6).map(read));
+  for(const [idx,result] of batch.entries()){
+   if(result.status==='fulfilled')rows.push(...result.value);
+   else{failures++;const id=unique[i+idx];rows.push({key:id,source:'https://mail.google.com/mail/u/work@stillpartners.net/#all/'+id,filename:'Уншиж чадаагүй имэйл',claim:null,inCycle:false,reason:'Эх имэйлийг нээж шалгана уу.'});}
+  }
+ }
+ const hashes=new Set<string>();
+ const distinct=rows.filter(r=>{if(!r.hash)return true;if(hashes.has(r.hash))return false;hashes.add(r.hash);return true;});
+ return {rows:distinct,failures,partial:!!curs,checkedAt:new Date().toISOString()};
+}
