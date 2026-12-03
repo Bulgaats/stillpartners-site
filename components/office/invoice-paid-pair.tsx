@@ -38,7 +38,7 @@ export function InvoicePaidPair({items,digest,events,today,onRecorded}:{
  }
  return <details className="ember-panel"><summary>Хоёр инвойс хамт төлснөөр бүртгэх</summary>
   <p className="ember-footnote">Хийсэн нэг шилжүүлгийг хоёр инвойст хуваарилна. Мөнгө шилжүүлэхгүй.</p>
-  {candidates.map(({d,remaining})=><label className="ember-person" key={d.id}><input type="checkbox" checked={chosen.includes(d.id)}
+  {candidates.map(({d,remaining})=><label className="office-pair-choice" key={d.id}><input type="checkbox" checked={chosen.includes(d.id)}
    disabled={pending||(chosen.length===2&&!chosen.includes(d.id))}
    onChange={e=>setChosen(xs=>e.target.checked?[...xs,d.id]:xs.filter(x=>x!==d.id))}/>
    {d.invoiceNumber} · {d.workPeriod||'Хугацаа тодорхойгүй'} · {money.format(remaining/100)}</label>)}

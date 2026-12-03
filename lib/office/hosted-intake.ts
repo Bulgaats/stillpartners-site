@@ -1,5 +1,6 @@
 import 'server-only';
 import {createHash} from 'node:crypto';
+import {labeledInvoiceXlsx} from './invoice-xlsx';
 import {labeledInvoiceCsv} from './invoice-csv';
 import {invoiceAttachmentFormat} from './hosted-attachment-format';
 import {hostedInvoiceOcr} from './hosted-ocr';
@@ -83,9 +84,9 @@ export async function inspectHostedIntake(owner:string,from:string,to:string,tod
     if(docs.some(d=>d.sourceHash===hash))continue;
     const format=invoiceAttachmentFormat(bytes,filename);
     const pdf=format==='pdf',picture=['png','jpeg','webp','tiff'].includes(format);
-    let text=pdf?await textFromPdf(bytes):format==='csv'?labeledInvoiceCsv(bytes.toString('utf8'),filename):'';
-    if((picture||(pdf&&!text.trim()))&&ocrLeft>0){ocrLeft--;text=await hostedInvoiceOcr(bytes,pdf);}
-    const claim=parseHostedInvoiceText(text,buyerAbn);
+    let text=pdf?await textFromPdf(bytes):format==='csv'?labeledInvoiceCsv(bytes.toString('utf8'),filename):format==='xlsx'?labeledInvoiceXlsx(bytes):'';
+    let claim=parseHostedInvoiceText(text,buyerAbn);
+    if(!claim&&(picture||pdf)&&ocrLeft>0){ocrLeft--;const read=await hostedInvoiceOcr(bytes,pdf);if(read)text=read;claim=parseHostedInvoiceText(text,buyerAbn);}
     if(!claim){output.push({...base,reason:picture&&!text?'Зургийн инвойс. Автоматаар дахин уншуулах бол «Шинэ имэйл татах» дээр дарна уу.':'Эх баримтын огноо, нийлүүлэгч, эсвэл дүнг найдвартай ялгаагүй.'});continue;}
     const decision=reviewAgainstRegister(docs,claim,hash);
     if(decision==='duplicate')continue;

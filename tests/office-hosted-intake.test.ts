@@ -66,3 +66,15 @@ it('compares exact bank digits with leading zeros and never upgrades one source 
  expect(compareBankEvidence(registered,normalizedBank('123456','01234567')).status).toBe('different');
  expect(normalizedBank(123456,'001234567')).toBeUndefined();
 });
+
+import {zipSync,strToU8} from 'fflate';
+import {labeledInvoiceXlsx} from '../lib/office/invoice-xlsx';
+it('reads a plain XLSX invoice without evaluating formulas or treating workbook XML as executable',()=>{
+ const rows=[['Tax Invoice',''],['Supplier','Example Test Supplier'],['ABN','51 824 753 556'],['Bill To ABN','53 004 085 616'],
+ ['Invoice Number','EXAMPLE-1'],['Work Period','16/11/2026 to 29/11/2026'],['Amount Due','1234.50']];
+ const body='<worksheet><sheetData>'+rows.map((r,i)=>'<row>'+r.map((v,j)=>'<c r="'+['A','B'][j]+(i+1)+'" t="inlineStr"><is><t>'+v+'</t></is></c>').join('')+'</row>').join('')+'</sheetData></worksheet>';
+ const file=(s:string)=>zipSync({'xl/worksheets/sheet1.xml':strToU8(s)});
+ expect(parseHostedInvoiceText(labeledInvoiceXlsx(file(body)),buyer)).toEqual(claim);
+ expect(labeledInvoiceXlsx(file('<!DOCTYPE aaa [<!ENTITY sample "broken">]>'+body))).toBe('');
+ expect(parseHostedInvoiceText(labeledInvoiceXlsx(file(body.replace('<is><t>1234.50</t></is>','<f>SUM(C:C)</f><v>1234.50</v>'))),buyer)).toBeNull();
+});
