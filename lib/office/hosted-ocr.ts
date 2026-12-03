@@ -1,11 +1,27 @@
 import 'server-only';
 import {join} from 'node:path';
-import {createCanvas,loadImage,type Image} from '@napi-rs/canvas';
+import {createCanvas,loadImage,DOMMatrix as NativeMatrix,Path2D as NativePath,ImageData as NativeImageData,type Canvas,type Image} from '@napi-rs/canvas';
 import {createWorker,OEM,PSM,type Worker} from 'tesseract.js';
 import {getResolvedPDFJS} from 'unpdf';
 
 const installed=(relative:string)=>join(process.cwd(),'node_modules',relative);
 const maxPixels=9_000_000;
+type Surface={canvas:Canvas|null;context:ReturnType<Canvas['getContext']>|null};
+class BoundedCanvasFactory {
+ getNoAlphaContext(canvas:Canvas){return canvas.getContext("2d",{alpha:false});}
+ create(width:number,height:number):Surface{
+  if(width<1||height<1||width*height>maxPixels)throw Error('PDF canvas exceeds limit');
+  const canvas=createCanvas(width,height);return {canvas,context:canvas.getContext('2d')};
+ }
+ reset(surface:Surface,width:number,height:number){
+  if(!surface.canvas||width<1||height<1||width*height>maxPixels)throw Error('PDF canvas exceeds limit');
+  surface.canvas.width=width;surface.canvas.height=height;
+ }
+ destroy(surface:Surface){
+  if(surface.canvas){surface.canvas.width=1;surface.canvas.height=1;}
+  surface.canvas=null;surface.context=null;
+ }
+}
 async function rasterize(bytes:Buffer,pdf:boolean):Promise<Buffer[]>{
  if(!pdf){
   const image:Image=await loadImage(bytes);
@@ -15,8 +31,10 @@ async function rasterize(bytes:Buffer,pdf:boolean):Promise<Buffer[]>{
   ctx.drawImage(image,0,0);
   return [canvas.toBuffer('image/png')];
  }
+ const runtime=globalThis as unknown as Record<string,unknown>;
+ for(const [key,value] of Object.entries({DOMMatrix:NativeMatrix,Path2D:NativePath,ImageData:NativeImageData})){if(!runtime[key])runtime[key]=value;}
  const {getDocument}=await getResolvedPDFJS();
- const task=getDocument({data:Uint8Array.from(bytes),useWasm:false,stopAtErrors:true,disableFontFace:true});
+ const task=getDocument({data:Uint8Array.from(bytes),useWasm:false,stopAtErrors:true,disableFontFace:true,CanvasFactory:BoundedCanvasFactory});
  try{
   const file=await task.promise;if(file.numPages>3)return [];
   const rasters:Buffer[]=[];

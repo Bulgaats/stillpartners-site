@@ -6,7 +6,7 @@ import {invoiceAttachmentFormat} from './hosted-attachment-format';
 import {hostedInvoiceOcr} from './hosted-ocr';
 import {getResolvedPDFJS} from 'unpdf';
 import {gmailGet,gmailToken,flattenParts,type GmailPart} from './cloud/gmail';
-import {alreadySaved,gmailInvoiceQuery,parseHostedInvoiceText,reviewAgainstRegister,type ParsedClaim} from './hosted-intake-rules';
+import {alreadySaved,gmailInvoiceQuery,parseHostedInvoiceText,parsePrintedBankDetails,reviewAgainstRegister,type ParsedClaim} from './hosted-intake-rules';
 import {payrollWorkBucket,type WorkBucket} from './payrun';
 import type {InvoiceSnapshot} from './invoice-snapshot';
 
@@ -92,7 +92,7 @@ export async function inspectHostedIntake(owner:string,from:string,to:string,tod
     if(decision==='duplicate')continue;
     const bucket=payrollWorkBucket(claim,from,to,today);
     const reason=decision==='revision'?'Ижил төстэй бүртгэл байна. Давхар тооцоогүй.':bucket==='crosses'?'Хоёр мөчлөг дамнасан.':bucket==='cycle'?'Энэ мөчлөгийн шинэ баримт.':bucket==='later'?'Мөчлөгөөс хойш хийсэн ажил.':bucket==='earlier'?'Өмнөх мөчлөгийн ажил.':'Ажилласан огноог шалгана уу.';
-    output.push({...base,claim,hash,inCycle:bucket==='cycle',bucket:decision==='revision'?'review':bucket,isNew:decision==='new'&&bucket!=='review',reason});
+    output.push({...base,claim,hash,inCycle:bucket==='cycle',bucket:decision==='revision'?'review':bucket,isNew:decision==='new'&&(bucket==='cycle'||bucket==='later'||bucket==='earlier'),reason});
    }catch{output.push({...base,reason:'Хавсралтыг уншиж чадсангүй. Эх хувийг нээж шалгана уу.'});}
   }
   if(parts.length>12)output.push({key:id+':more',source,filename:'Нэмэлт хавсралтууд',claim:null,inCycle:false,reason:'Үлдсэн хавсралтуудыг эх имэйлээс үзнэ үү.'});
@@ -109,4 +109,35 @@ export async function inspectHostedIntake(owner:string,from:string,to:string,tod
  const hashes=new Set<string>();
  const distinct=rows.filter(r=>{if(!r.hash)return true;if(hashes.has(r.hash))return false;hashes.add(r.hash);return true;});
  return {rows:distinct,failures,partial:!!curs,checkedAt:new Date().toISOString()};
+}
+
+export async function readInvoiceBankFromGmail(owner:string,doc:InvoiceSnapshot['documents'][number]){
+ if(!doc.source||!doc.filename)return;
+ const link=new URL(doc.source);
+ if(link.protocol!=='https:'||link.hostname!=='mail.google.com')return;
+ const id=link.hash.match(/^#(?:all|inbox)\/([a-f0-9]{12,64})$/i)?.[1]??link.searchParams.get('th');
+ if(!id||!/^[a-f0-9]{12,64}$/i.test(id))return;
+ const token=await gmailToken(owner);
+ const profile=await gmailGet(token,'profile');
+ if(String(profile.emailAddress??'').toLowerCase()!==account)return;
+ const mail=await gmailGet(token,'messages/'+id,{format:'full'});
+ const candidates=flattenParts(mail.payload as GmailPart).filter(p=>p.filename?.normalize('NFKC').trim()===doc.filename.normalize('NFKC').trim());
+ if(candidates.length!==1)return;
+ const p=candidates[0];if(!p.body||(p.body.size??0)>maxBytes)return;
+ const raw=p.body.data??(p.body.attachmentId?(await gmailGet(token,'messages/'+id+'/attachments/'+encodeURIComponent(p.body.attachmentId))).data:null);
+ if(typeof raw!=='string'||raw.length>maxBytes*1.4)return;
+ const bytes=Buffer.from(raw,'base64url');
+ if(!bytes.length||bytes.length>maxBytes)return;
+ if(doc.sourceHash&&createHash('sha256').update(bytes).digest('hex')!==doc.sourceHash)return;
+ const format=invoiceAttachmentFormat(bytes,doc.filename);
+ // Only read printed bank evidence from the exact original. Do not turn OCR
+ // digits into verified banking details unless they match the registered payee.
+ const pdf=format==='pdf';
+ let body=pdf?await textFromPdf(bytes):format==='csv'?labeledInvoiceCsv(bytes.toString('utf8'),doc.filename):format==='xlsx'?labeledInvoiceXlsx(bytes):'';
+ let bank=parsePrintedBankDetails(body);
+ if(!bank&&(pdf||['png','jpeg','webp','tiff'].includes(format))){
+  body=await hostedInvoiceOcr(bytes,pdf);
+  bank=parsePrintedBankDetails(body);
+ }
+ return bank;
 }
