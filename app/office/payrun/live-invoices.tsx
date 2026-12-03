@@ -1,18 +1,13 @@
 import {inspectHostedIntake} from '@/lib/office/hosted-intake';
 import type {InvoiceSnapshot} from '@/lib/office/invoice-snapshot';
+import {IntakeTabs} from './intake-tabs';
 
-export async function LiveInvoices({owner,from,to,snapshot}:{owner:string;from:string;to:string;snapshot:InvoiceSnapshot|null}){
- const result=await inspectHostedIntake(owner,from,to,snapshot).catch(()=>null);
- if(!result)return <section id="live-invoices" className="ember-panel"><h2>Ажлын Gmail-ээс шинэ инвойс</h2><p>Ажлын Gmail-ийг одоо шалгаж чадсангүй. Хадгалсан бүртгэл хэвээр.</p><a className="ember-link" href="/office/mail?view=invoices">Ажлын имэйл нээх</a></section>;
- const ordered=[...result.rows].sort((a,b)=>Number(b.inCycle)-Number(a.inCycle)||Number(!!b.claim)-Number(!!a.claim));
+export async function LiveInvoices({owner,from,to,today,payday,snapshot}:{owner:string;from:string;to:string;today:string;payday:string;snapshot:InvoiceSnapshot|null}){
+ const result=await inspectHostedIntake(owner,from,to,today,snapshot).catch(()=>null);
+ if(!result)return <section id="live-invoices" className="ember-panel"><h2>Ажлын Gmail-ээс шинэ инвойс</h2><p>Ажлын Gmail-ийг одоо шалгаж чадсангүй. Хадгалсан бүртгэл хэвээр.</p><a href={'/office/payrun?payday='+encodeURIComponent(payday)+'#live-invoices'}>Дахин татах</a></section>;
  return <section id="live-invoices" className="ember-panel"><h2>Ажлын Gmail-ээс шинэ инвойс</h2>
-  <p className="ember-footnote">Мак шаардахгүй. Бүртгэлтэй тулгасан шинэ баримтуудыг доор харуулна. Энэ жагсаалт бүртгэл эсвэл төлбөрийн төлөвийг өөрчлөхгүй.</p>
-  <p className="ember-footnote">Шалгасан: {new Date(result.checkedAt).toLocaleString('en-AU',{timeZone:'Australia/Perth'})} (Перт)</p>
+  <p className="ember-footnote">Бүртгэлтэй тулгасан шинэ баримтууд. Энэ жагсаалт төлбөрийн төлөвийг өөрчлөхгүй.</p>
   {(result.partial||result.failures>0)&&<p role="status">Gmail-ийн шалгалт бүрэн биш. {result.failures?result.failures+' имэйл уншигдаагүй. ':''}Бүх инвойсыг шалгасан гэж үзэхгүй.</p>}
-  {!ordered.length&&<p>Шалгасан имэйлээс бүртгэлтэй тулгахад шинэ баримт илрээгүй.</p>}
-  {ordered.map(x=><article key={x.key} className="ember-person"><strong>{x.claim?x.claim.issuer+' · '+x.claim.number:x.filename}</strong>
-   {x.claim&&<p>{x.claim.from} – {x.claim.to} · {new Intl.NumberFormat('en-AU',{style:'currency',currency:'AUD'}).format(x.claim.cents/100)}</p>}
-   <p>{x.reason}</p><a className="ember-link" target="_blank" rel="noreferrer" href={x.source}>Эх имэйл ↗</a>
-  </article>)}
+  <IntakeTabs rows={result.rows} checkedAt={result.checkedAt} payday={payday}/>
  </section>;
 }

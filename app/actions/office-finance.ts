@@ -47,6 +47,6 @@ export async function loadOfficeFinance(from:string,to:string,includeClientInvoi
    state.receipts.push(...r.data??[]);if((r.data?.length??0)<1000)return state;
   }
  }
- const [register,invoiceEvents,macSync,management]=await Promise.all([snapshot(),events(),sync(),includeClientInvoices?getOperationsWorkspaceData({session,rangeStart:from,rangeEnd:to,includeLegacyWork:false}):Promise.resolve({clientInvoices:[]})]);
+ const [register,invoiceEvents,macSync,management]=await Promise.all([snapshot(),events(),includeClientInvoices?sync():Promise.resolve({devices:[],receipts:[]} as MacSync),includeClientInvoices?getOperationsWorkspaceData({session,rangeStart:from,rangeEnd:to,includeLegacyWork:false}):Promise.resolve({clientInvoices:[]})]);
  return {snapshot:register,invoiceEvents,macSync,clientInvoices:management.clientInvoices};
 }

@@ -33,6 +33,6 @@ export default async function PayrunPage({searchParams}:{searchParams:Promise<{p
   <div className="ember-heading"><p className="eyebrow">STILL PARTNERS / OFFICE</p><h1>Төлбөрийн дэлгэц</h1></div>
   <form className="ember-panel" action="/office/payrun"><label>Цалин тавих өдөр <input type="date" name="payday" defaultValue={selected} required/></label><button type="submit" className="ember-primary">Мөчлөг нээх</button></form>
   {!result?<section className="ember-panel" role="alert"><p>Бүртгэл ачаалагдсангүй. Энэ нь төлбөргүй гэсэн үг биш.</p><a className="ember-link" href={'/office/payrun?payday='+encodeURIComponent(selected)}>Дахин унших</a></section>:<InvoiceRegister key={selected} data={result[0]} snapshot={result[1].snapshot} events={result[1].invoiceEvents} today={today} sync={result[1].macSync} dedicatedPayrun/>}
- {result&&<Suspense fallback={<section className="ember-panel"><p role="status">Ажлын Gmail-ээс шинэ инвойс шалгаж байна…</p></section>}><LiveInvoices owner={session.userId} from={range.from} to={range.to} snapshot={result[1].snapshot}/></Suspense>}
+ {result&&<Suspense fallback={<section className="ember-panel"><p role="status">Ажлын Gmail-ээс шинэ инвойс шалгаж байна…</p></section>}><LiveInvoices owner={session.userId} from={range.from} to={range.to} today={today} payday={selected} snapshot={result[1].snapshot}/></Suspense>}
  </div></div></main>;
 }

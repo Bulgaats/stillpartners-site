@@ -29,3 +29,13 @@ describe('Payment day flow',()=>{
  });
  it('does not repeat a review of an already approved source',()=>expect(paymentReadiness({...doc,approved:true,flags:['Previously reviewed']},data,[doc],'digest',[]).status).toBe('ready'));
 });
+
+import {payrollWorkBucket} from '../lib/office/payrun';
+it('receipt bucket is based on work dates, not an invoice due date',()=>{
+ const classify=(from:string,to:string)=>payrollWorkBucket({from,to},'2026-11-16','2026-11-29','2026-12-03');
+ expect(classify('2026-11-16','2026-11-29')).toBe('cycle');
+ expect(classify('2026-11-30','2026-12-03')).toBe('later');
+ expect(classify('2026-11-30','2026-12-05')).toBe('review');
+ expect(classify('2026-11-29','2026-11-30')).toBe('crosses');
+ expect(classify('2026-11-09','2026-11-15')).toBe('earlier');
+});
