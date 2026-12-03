@@ -376,3 +376,9 @@ bank details, stores invoices, or sends mail. Paid history and the Mac-synced
 register remain unchanged. Live images, scanned PDFs, spreadsheets, broader
 document layouts, durable source versions and full compact Mac UI parity still
 need their own end-to-end verification before describing this as a replacement.
+
+### Hosted payrun replacement (staging)
+
+The authenticated Office payrun no longer needs the Mac to open the register, read work Gmail or record payment. The operator records already-completed transfers; it never initiates a bank transfer. On-demand pull checks the authorized work account and parses supported text PDFs, image/scanned PDFs and explicit label/value CSVs. Images are OCRed in the server deployment without sending accounts or invoice images to an external provider. Unknown, unsupported, ambiguous and revision evidence remains available via the original mail and is not counted automatically. After-cycle work is shown separately using the end of the Perth work day, not invoice due date. Bank information is checked on demand against the exact matching supplier's registered account; unconfirmed or conflicting details are not reported as matched.
+
+Release gates: apply only the two additive RPC migrations; verify OCR native and model files in the preview; verify signed-out isolation; verify fresh Gmail via an authorized signed-in device without Mac; test a synthetic pair in a separate test database; never mark an actual invoice paid for testing. Leave the old release in production until all material checks are complete. The first Vercel preview is not an owner-authorized test account. No production payroll data are embedded in the source or test fixtures.

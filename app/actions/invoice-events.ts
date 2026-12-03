@@ -70,3 +70,24 @@ export async function markOfficeInvoicePaid(value:unknown){
  if(saveError)return {ok:false,message:saveError.code==='P0001'?saveError.message:'Could not confirm. Retry with the same details; do not create a second payment.'};
  revalidatePath('/office');return {ok:true,message:'Payment recorded. Mac filing will follow when connected.',payment};
 }
+
+const pairInput=z.object({
+ digest:z.string().regex(/^[a-f0-9]{64}$/),
+ day:z.string().refine(validDate), reference:z.string().trim().max(500),
+ pair:z.array(paidInput.pick({id:true,reviewId:true,documentId:true,amount:true,expectedPaid:true})).length(2),
+});
+export async function markOfficeInvoicePairPaid(value:unknown){
+ const session=await getSessionProfile();
+ if(!session||session.profile.role!=='admin'||!session.profile.is_active)return {ok:false as const,message:'Finance admin access required.'};
+ const payload=pairInput.safeParse(value);
+ if(!payload.success||payload.data.day>getPerthIsoDate())return {ok:false as const,message:'Шилжүүлгийн огноо, дүнг шалгана уу.'};
+ const p=payload.data;
+ const db=await createServerSupabaseClient();
+ const {data,error}=await db.rpc('office_record_paid_pair',{p_digest:p.digest,p_day:p.day,p_reference:p.reference,p_pair:p.pair});
+ if(error||!Array.isArray(data)||data.length!==2||p.pair.some(x=>!data.includes(x.id)))
+  return {ok:false as const,message:error?.code==='P0001'?error.message:'Төлөвийг баталгаажуулсангүй. Ижил мэдээллээр дахин оролдоно уу.'};
+ const reason='Owner confirmed one bank transfer for both invoices.'+(p.reference?' Reference: '+p.reference:'');
+ const payments:InvoiceEvent[]=p.pair.map(x=>({id:x.id,document_id:x.documentId,kind:'payment',source_digest:p.digest,amount_cents:x.amount,payment_date:p.day,reason,target_id:null,created_at:''}));
+ revalidatePath('/office');revalidatePath('/office/payrun');
+ return {ok:true as const,message:'Хоёр инвойсыг төлснөөр бүртгэлээ.',payments};
+}

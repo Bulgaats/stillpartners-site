@@ -1,13 +1,17 @@
 import 'server-only';
 import {createHash} from 'node:crypto';
+import {labeledInvoiceCsv} from './invoice-csv';
+import {invoiceAttachmentFormat} from './hosted-attachment-format';
+import {hostedInvoiceOcr} from './hosted-ocr';
 import {getResolvedPDFJS} from 'unpdf';
 import {gmailGet,gmailToken,flattenParts,type GmailPart} from './cloud/gmail';
 import {alreadySaved,gmailInvoiceQuery,parseHostedInvoiceText,reviewAgainstRegister,type ParsedClaim} from './hosted-intake-rules';
+import {payrollWorkBucket,type WorkBucket} from './payrun';
 import type {InvoiceSnapshot} from './invoice-snapshot';
 
 const account='work@stillpartners.net';
 const buyerAbn='62687072420';
-const maxBytes=2*1024*1024;
+const maxBytes=5*1024*1024;
 async function textFromPdf(bytes:Buffer){
  const {getDocument}=await getResolvedPDFJS();
  const task=getDocument({data:Uint8Array.from(bytes),useWasm:false,stopAtErrors:true});
@@ -38,9 +42,9 @@ async function textFromPdf(bytes:Buffer){
   return lines.join('\n');
  }finally{await task.destroy();}
 }
-type Candidate={key:string;filename:string;source:string;reason:string;claim:ParsedClaim|null;inCycle:boolean;hash?:string};
+export type Candidate={key:string;filename:string;source:string;reason:string;claim:ParsedClaim|null;inCycle:boolean;bucket?:WorkBucket;isNew?:boolean;received?:string;hash?:string};
 type Listing={messages?:{id:string}[];nextPageToken?:string};
-export async function inspectHostedIntake(owner:string,from:string,to:string,snapshot:InvoiceSnapshot|null){
+export async function inspectHostedIntake(owner:string,from:string,to:string,today:string,snapshot:InvoiceSnapshot|null,allowOcr=false){
  const token=await gmailToken(owner);
  const profile=await gmailGet(token,'profile');
  if(String(profile.emailAddress??'').toLowerCase()!==account)throw new Error('Wrong mailbox');
@@ -51,6 +55,7 @@ export async function inspectHostedIntake(owner:string,from:string,to:string,sna
   curs=page.nextPageToken;
   if(!curs)break;
  }
+ let ocrLeft=allowOcr?2:0;
  async function read(id:string):Promise<Candidate[]>{
   const source='https://mail.google.com/mail/u/work@stillpartners.net/#all/'+id;
   const mail=await gmailGet(token,'messages/'+id,{format:'full'});
@@ -63,8 +68,10 @@ export async function inspectHostedIntake(owner:string,from:string,to:string,sna
   for(const part of parts.slice(0,12)){
    const filename=(part.filename??'').slice(0,180),key=id+':'+(part.partId??'');
    if((!filename||parts.filter(p=>p.filename===filename).length===1)&&alreadySaved(docs,id,filename,parts.length))continue;
-   const base={key,source,filename:filename||'Имэйлд хавсаргасан зураг',claim:null,inCycle:false};
-   if(part.mimeType!=='application/pdf'||(part.body?.size??0)>maxBytes){
+   const dateVal=Number(mail.internalDate);
+   const received=Number.isFinite(dateVal)&&dateVal>0&&dateVal<8.64e15?new Date(dateVal).toISOString():'';
+   const base={key,source,filename:filename||'Имэйлд хавсаргасан зураг',claim:null,inCycle:false,received};
+   if((part.body?.size??0)>maxBytes){
     output.push({...base,reason:'Эх баримтын төрөл эсвэл хэмжээ автомат уншилтад тохирохгүй.'});continue;
    }
    try{
@@ -74,14 +81,18 @@ export async function inspectHostedIntake(owner:string,from:string,to:string,sna
     if(bytes.length>maxBytes)throw new Error('Oversize PDF');
     const hash=createHash('sha256').update(bytes).digest('hex');
     if(docs.some(d=>d.sourceHash===hash))continue;
-    const claim=parseHostedInvoiceText(await textFromPdf(bytes),buyerAbn);
-    if(!claim){output.push({...base,reason:'Эх баримтын огноо, нийлүүлэгч, эсвэл дүнг найдвартай ялгаагүй.'});continue;}
+    const format=invoiceAttachmentFormat(bytes,filename);
+    const pdf=format==='pdf',picture=['png','jpeg','webp','tiff'].includes(format);
+    let text=pdf?await textFromPdf(bytes):format==='csv'?labeledInvoiceCsv(bytes.toString('utf8'),filename):'';
+    if((picture||(pdf&&!text.trim()))&&ocrLeft>0){ocrLeft--;text=await hostedInvoiceOcr(bytes,pdf);}
+    const claim=parseHostedInvoiceText(text,buyerAbn);
+    if(!claim){output.push({...base,reason:picture&&!text?'Зургийн инвойс. Автоматаар дахин уншуулах бол «Шинэ имэйл татах» дээр дарна уу.':'Эх баримтын огноо, нийлүүлэгч, эсвэл дүнг найдвартай ялгаагүй.'});continue;}
     const decision=reviewAgainstRegister(docs,claim,hash);
     if(decision==='duplicate')continue;
-    const inCycle=claim.from>=from&&claim.to<=to;
-    const crosses=claim.from<=to&&claim.to>=from&&!inCycle;
-    output.push({...base,claim,hash,inCycle,reason:decision==='revision'?'Ижил төстэй бүртгэл байна. Давхар тооцоогүй.':crosses?'Хоёр мөчлөг дамнасан.':inCycle?'Энэ мөчлөгийн шинэ баримт. Төлбөрийн бүртгэлд хараахан ороогүй.':'Сонгосон мөчлөгөөс өөр ажил.'});
-   }catch{output.push({...base,reason:'PDF-ийг уншиж чадсангүй. Эх хувийг нээж шалгана уу.'});}
+    const bucket=payrollWorkBucket(claim,from,to,today);
+    const reason=decision==='revision'?'Ижил төстэй бүртгэл байна. Давхар тооцоогүй.':bucket==='crosses'?'Хоёр мөчлөг дамнасан.':bucket==='cycle'?'Энэ мөчлөгийн шинэ баримт.':bucket==='later'?'Мөчлөгөөс хойш хийсэн ажил.':bucket==='earlier'?'Өмнөх мөчлөгийн ажил.':'Ажилласан огноог шалгана уу.';
+    output.push({...base,claim,hash,inCycle:bucket==='cycle',bucket:decision==='revision'?'review':bucket,isNew:decision==='new'&&bucket!=='review',reason});
+   }catch{output.push({...base,reason:'Хавсралтыг уншиж чадсангүй. Эх хувийг нээж шалгана уу.'});}
   }
   if(parts.length>12)output.push({key:id+':more',source,filename:'Нэмэлт хавсралтууд',claim:null,inCycle:false,reason:'Үлдсэн хавсралтуудыг эх имэйлээс үзнэ үү.'});
   return output;

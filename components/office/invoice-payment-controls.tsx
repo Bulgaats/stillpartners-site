@@ -49,7 +49,7 @@ export function InvoicePaymentControls({document:d,digest,events,today,receipts,
  </div>}
  {(state.status==='Paid'||readiness.status==='blocked')&&<div className="office-invoice-actions"><button type="button" aria-expanded={review} aria-controls={reviewId} onClick={()=>setReview(v=>!v)}>Review</button>{state.status==='Paid'&&<button type="button" className="office-paid-complete" disabled>Paid ✓</button>}</div>}
  {review&&<section id={reviewId} className="ember-panel"><h4>Invoice review</h4>{readiness.issues.length>0&&<ul>{readiness.issues.map(x=><li key={x}>{x}</li>)}</ul>}{reviewContent}{d.source&&<a className="ember-link" href={d.source} target="_blank" rel="noreferrer">Open source email ↗</a>}</section>}
- {state.pending&&<p className="ember-footnote">Payment saved in Office · Mac filing pending.</p>}
+ {state.pending&&<p className="ember-footnote">Payment saved in Office.</p>}
  {localReceipts.filter(r=>r.status==='blocked').map(r=><p className="error" key={r.event_id}>Mac filing needs review: {r.message}</p>)}
  {!state.pending&&localReceipts.some(r=>r.status==='applied')&&<p className="ember-footnote">Mac synchronization confirmed{state.status==='Paid'&&localReceipts.some(r=>r.file_state==='paid_verified')?' · Paid file verified':''}.</p>}
  {state.payments.length>0&&<details><summary>Payment history · {state.payments.length}</summary>{state.payments.map(p=><p className="ember-footnote" key={p.id}>{p.payment_date} · {aud(p.amount_cents??0)} · {p.reason} {!d.payments.some(x=>x.id===p.id)&&<button disabled={pending} className="ember-text-button" onClick={()=>{setTarget(p.id);setCorrection('');}}>Correct this entry</button>}</p>)}</details>}

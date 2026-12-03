@@ -34,3 +34,12 @@ export function payrunSummary(data:OfficeData,from:string,to:string){
    payableHours:rows.some(e=>e.contractorHours===null)?null:Math.round(rows.reduce((n,e)=>n+(e.contractorHours??0),0)*100)/100};
  }).sort((a,b)=>a.name.localeCompare(b.name,'en-AU'));
 }
+
+export type WorkBucket = 'cycle' | 'later' | 'earlier' | 'crosses' | 'review';
+export function payrollWorkBucket(period:{from:string;to:string}|null,from:string,to:string,today:string):WorkBucket{
+ if(!period||![period.from,period.to,from,to,today].every(validDate)||period.from>period.to||from>to)return 'review';
+ if(period.to>today)return 'review';
+ if(period.to<from)return 'earlier';
+ if(period.from>to)return 'later';
+ return period.from>=from&&period.to<=to?'cycle':'crosses';
+}
