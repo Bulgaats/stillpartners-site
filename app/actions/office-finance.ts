@@ -9,7 +9,7 @@ import type {InvoiceEvent} from '@/lib/office/invoice-events';
 import type {MacSync} from '@/lib/office/mac-sync';
 
 // Loaded on demand by authorised finance screens, never by the Daily landing page.
-export async function loadOfficeFinance(from:string,to:string){
+export async function loadOfficeFinance(from:string,to:string,includeClientInvoices=true){
  const session=await getSessionProfile();
  if(!session||session.profile.role!=='admin')throw new Error('Finance access required.');
  z.string().date().parse(from);z.string().date().parse(to);
@@ -47,6 +47,6 @@ export async function loadOfficeFinance(from:string,to:string){
    state.receipts.push(...r.data??[]);if((r.data?.length??0)<1000)return state;
   }
  }
- const [register,invoiceEvents,macSync,management]=await Promise.all([snapshot(),events(),sync(),getOperationsWorkspaceData({session,rangeStart:from,rangeEnd:to,includeLegacyWork:false})]);
+ const [register,invoiceEvents,macSync,management]=await Promise.all([snapshot(),events(),sync(),includeClientInvoices?getOperationsWorkspaceData({session,rangeStart:from,rangeEnd:to,includeLegacyWork:false}):Promise.resolve({clientInvoices:[]})]);
  return {snapshot:register,invoiceEvents,macSync,clientInvoices:management.clientInvoices};
 }

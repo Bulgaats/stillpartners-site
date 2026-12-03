@@ -5,8 +5,8 @@ import {useRouter} from 'next/navigation';
 import {latestInvoiceCheck,requestInvoiceCheck} from '@/app/actions/invoice-check';
 export function InvoiceCheck(){
  const router=useRouter(),[job,setJob]=useState<Awaited<ReturnType<typeof latestInvoiceCheck>>>(null),[notice,setNotice]=useState(''),[pending,start]=useTransition(),requestId=useRef(''),completed=useRef('');
- const refreshGate=useRef(new RefreshGate());
- const refresh=useCallback(async()=>refreshGate.current.run(async()=>{try{const current=await latestInvoiceCheck();setJob(current);if(current?.status==='done'&&completed.current!==current.id){completed.current=current.id;router.refresh();}}catch{setNotice('Could not load the latest check. Refresh to try again.');}}),[router]);
+ const refreshGate=useRef(new RefreshGate()),inFlightJob=useRef<string|null>(null);
+ const refresh=useCallback(async()=>refreshGate.current.run(async()=>{try{const current=await latestInvoiceCheck();setJob(current);if(current?.status==='queued'||current?.status==='running')inFlightJob.current=current.id;if(current?.status==='done'&&inFlightJob.current===current.id&&completed.current!==current.id){completed.current=current.id;inFlightJob.current=null;router.refresh();}}catch{setNotice('Could not load the latest check. Refresh to try again.');}}),[router]);
  useEffect(()=>{void refresh();const focus=()=>{if(!document.hidden)void refresh();};document.addEventListener('visibilitychange',focus);return()=>document.removeEventListener('visibilitychange',focus);},[refresh]);
  const busy=job?.status==='queued'||job?.status==='running';
  useEffect(()=>{if(!busy)return;const timer=setTimeout(()=>{if(!document.hidden)void refresh();},15000);return()=>clearTimeout(timer);},[job,busy,refresh]);

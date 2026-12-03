@@ -41,6 +41,10 @@ describe('Demand-loaded finance safety',()=>{
   expect(mock.rpc).toHaveBeenCalledTimes(2);expect(mock.payloadReads).toBe(1);
   mock.digest++;await loadOfficeFinance('2026-10-01','2026-10-04');expect(mock.payloadReads).toBe(2);
  });
+ it('opens contractor payrun without fetching unrelated client invoices',async()=>{
+  const r=await loadOfficeFinance('2026-11-16','2026-11-29',false);
+  expect(mock.management).not.toHaveBeenCalled();expect(r.clientInvoices).toEqual([]);expect(r.invoiceEvents).toHaveLength(1001);
+ });
  it('never returns an empty-payment substitute when history fails',async()=>{
   mock.fail='office_invoice_events';await expect(loadOfficeFinance('2026-10-01','2026-10-04')).rejects.toThrow('Payment history unavailable');
  });
