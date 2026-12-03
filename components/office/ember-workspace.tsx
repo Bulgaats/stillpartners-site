@@ -69,7 +69,7 @@ export function EmberWorkspace({data:initialData,management,today,initialPlanDat
  const activeSites=data.projects.filter(p=>p.active&&data.clients.some(c=>c.id===p.clientId&&c.active));
  return <main className={`ember ${tab==="assistant"&&data.finance?"ember-chat-mode":""}`}><div className="ember-shell">
  <header className="ember-top"><a href="/office" className="ember-brand"><Image src="/assets/logo/logo-icon-light.svg" alt="Still Partners" width="38" height="38"/><span>STILL PARTNERS<small>YOUR COMPANY OFFICE</small></span></a><form action={logout}><button type="submit" className="ember-text-button">Sign out</button></form></header>
- <div className="ember-content"><div className="ember-heading"><p className="eyebrow">STILL PARTNERS / OFFICE</p><h1>{headings[tab]}</h1><p className="muted">{new Intl.DateTimeFormat("en-AU",{weekday:"long",day:"numeric",month:"long",year:"numeric",timeZone:"Australia/Perth"}).format(new Date(today+"T12:00:00+08:00"))}</p></div>
+ <div className="ember-content">{data.finance&&<div className="ember-chips"><a className="ember-primary" href="/office/payrun">Төлбөрийн дэлгэц</a></div>}<div className="ember-heading"><p className="eyebrow">STILL PARTNERS / OFFICE</p><h1>{headings[tab]}</h1><p className="muted">{new Intl.DateTimeFormat("en-AU",{weekday:"long",day:"numeric",month:"long",year:"numeric",timeZone:"Australia/Perth"}).format(new Date(today+"T12:00:00+08:00"))}</p></div>
  {tab==="today"&&<PlanAttention open={openPlans}/>}
  {tab==="today"&&data.finance&&<MailAttention open={()=>navigate("work")}/>}
  {notice&&<p role="status" className={notice.ok?"ember-notice":"ember-notice error"}>{notice.message}</p>}
