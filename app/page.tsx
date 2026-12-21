@@ -7,6 +7,11 @@ import { PublicNav } from "@/components/layout/public-nav";
 import { publicImages } from "@/lib/public-images";
 import { getPublicI18n } from "@/lib/i18n/server";
 
+export const metadata = {
+  title: "Steel Fixing & Reinforcement Subcontract Services Perth | Still Partners",
+  description: "Request a quote for a commercial or civil steel fixing package in Perth or Western Australia. Share your project location, estimated tonnage and start date."
+};
+
 export default async function HomePage({
   searchParams
 }: {
