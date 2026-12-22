@@ -33,11 +33,11 @@ export const publicMessages = {
       eyebrow: "Perth WA Construction Subcontract Services",
       heroTitle: "Reinforcement Subcontract Services Across WA",
       heroCopy:
-        "Still Partners Pty Ltd supports commercial construction projects through reinforcement subcontract services, practical project coordination, completion records, and quality workmanship.",
-      projectEnquiry: "Discuss Your Project",
+        "Still Partners delivers steel fixing for commercial and civil projects in Perth and across WA. Tell us the site location, estimated tonnage and proposed start date so we can review your reinforcement package.",
+      projectEnquiry: "Request a Project Quote",
       joinContractor: "Join as Subcontractor",
       builtForSite: "Built for site delivery",
-      heroCards: ["Reinforcement services", "Carpentry scope support", "Project delivery coordination"],
+      heroCards: ["Reinforcement services", "Steel fixing for civil projects", "Project delivery coordination"],
       widerWa: "Perth and wider WA project support.",
       aboutEyebrow: "Still Partners Pty Ltd",
       aboutTitle: "Perth-based subcontract support for commercial construction.",
@@ -196,11 +196,11 @@ export const publicMessages = {
       eyebrow: "Перт, WA барилгын туслан гүйцэтгэх үйлчилгээ",
       heroTitle: "WA даяарх арматурын туслан гүйцэтгэх үйлчилгээ",
       heroCopy:
-        "Still Partners Pty Ltd нь арилжааны барилгын төслүүдэд арматурын туслан гүйцэтгэх үйлчилгээ, төслийн практик зохицуулалт, гүйцэтгэлийн бүртгэл, чанартай гүйцэтгэлээр дэмжлэг үзүүлдэг.",
-      projectEnquiry: "Төслөө ярилцах",
+        "Still Partners нь Перт болон Баруун Австралийн барилга, дэд бүтцийн төслүүдэд арматур угсралтын ажил гүйцэтгэдэг. Үнийн санал авахын тулд талбайн байршил, арматурын ойролцоо жин, ажил эхлэх хугацааг илгээнэ үү.",
+      projectEnquiry: "Үнийн санал авах",
       joinContractor: "Туслан гүйцэтгэгчээр бүртгүүлэх",
       builtForSite: "Талбайн ажлын хэрэгцээнд",
-      heroCards: ["Арматурын үйлчилгээ", "Мужааны ажлын хүрээний дэмжлэг", "Төслийн гүйцэтгэлийн зохицуулалт"],
+      heroCards: ["Арматурын үйлчилгээ", "Дэд бүтцийн арматур угсралт", "Төслийн гүйцэтгэлийн зохицуулалт"],
       widerWa: "Перт болон WA-ийн төслүүдэд дэмжлэг үзүүлнэ.",
       aboutEyebrow: "Still Partners Pty Ltd",
       aboutTitle: "Пертэд төвтэй, арилжааны барилгын туслан гүйцэтгэх дэмжлэг.",
@@ -338,3 +338,4 @@ export const publicMessages = {
 } as const;
 
 export type PublicMessages = typeof publicMessages.en;
+
