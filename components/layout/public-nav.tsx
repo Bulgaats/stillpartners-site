@@ -34,12 +34,6 @@ export async function PublicNav() {
         </div>
         <div className="order-2 flex items-center gap-2 sm:order-3">
           <LanguageSwitcher currentLanguage={lang} label={t.nav.languageLabel} />
-          <Link
-            className="rounded-md border border-orange-300 bg-orange-50 px-3 py-2 text-xs font-black text-orange-700"
-            href="/login"
-          >
-            {t.nav.internalBeta}
-          </Link>
         </div>
       </nav>
     </header>

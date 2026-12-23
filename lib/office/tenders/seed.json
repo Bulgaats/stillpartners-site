@@ -1,0 +1,383 @@
+{
+ "researchedAt": "2026-12-23 23:05 AWST (Perth)",
+ "summary": "No open tender asks specifically for a reinforcement subcontractor directly from government. The closest live matches are 8 builder quote requests on EstimateOne (E1) that list Reinforcement and/or Reinforcement Supply as a trade and are marked Live. Government tenders (Tenders WA, AusTender, councils) are head-contractor tenders; Still Partners would quote the builders bidding on them.",
+ "opportunities": [
+  {
+   "id": "e1-perth-airport-project-9b-and-project-10",
+   "kind": "subcontract",
+   "title": "Perth Airport Project 9B and Project 10",
+   "source": "EstimateOne (E1)",
+   "organisation": "Builder(s) not shown publicly (behind E1 account)",
+   "location": "Perth Airport WA",
+   "closing": "22 Jan 2027 (quotes)",
+   "whyFits": "Trade list includes Reinforcement and Reinforcement Supply, plus Concrete and Formwork. Commercial airport expansion/upgrade.",
+   "url": "https://estimateone.com/project/perth-airport-project-9b-and-project-10/",
+   "budget": "$15m - $20m"
+  },
+  {
+   "id": "e1-champion-bay-senior-high-school-sports-hall-associated-works",
+   "kind": "subcontract",
+   "title": "Champion Bay Senior High School Sports Hall & Associated Works",
+   "source": "EstimateOne (E1)",
+   "organisation": "Builder(s) not shown publicly; head tender issued by Department of Housing and Works (DHW0305225, closes 5 Feb 2027)",
+   "location": "Rangeway (Geraldton) WA",
+   "closing": "18 Jan 2027 (quotes)",
+   "whyFits": "Trade list includes Reinforcement, Reinforcement Supply, Concrete, Formwork. Large new sports hall.",
+   "url": "https://estimateone.com/project/champion-bay-senior-high-school-sports-hall-associated-works/",
+   "budget": "$30m - $50m"
+  },
+  {
+   "id": "e1-ellenbrook-district-open-space-north-pavilion",
+   "kind": "subcontract",
+   "title": "Ellenbrook District Open Space North Pavilion",
+   "source": "EstimateOne (E1)",
+   "organisation": "Builder(s) not shown publicly; head tender issued by City of Swan (RFT26KM97, closes 20 Jan 2027)",
+   "location": "Ellenbrook WA",
+   "closing": "12 Jan 2027 (quotes)",
+   "whyFits": "Trade list includes Reinforcement, Reinforcement Supply, Concrete, Formwork, Civil Works.",
+   "url": "https://estimateone.com/project/ellenbrook-district-open-space-north-pavilion/",
+   "budget": "$5m - $10m"
+  },
+  {
+   "id": "e1-harborne-street-apartment",
+   "kind": "subcontract",
+   "title": "Harborne Street Apartment",
+   "source": "EstimateOne (E1)",
+   "organisation": "Builder(s) not shown publicly",
+   "location": "Glendalough WA",
+   "closing": "15 Jan 2027 (quotes)",
+   "whyFits": "Trade list includes Reinforcement, Reinforcement Supply, Concrete. Multi-unit residential.",
+   "url": "https://estimateone.com/project/harborne-street-apartment/",
+   "budget": "$3m - $4m"
+  },
+  {
+   "id": "e1-pilgangoora-permanent-hme-facility-design-and-construct",
+   "kind": "subcontract",
+   "title": "Pilgangoora Permanent HME Facility - Design and Construct",
+   "source": "EstimateOne (E1)",
+   "organisation": "Builder(s) not shown publicly",
+   "location": "Marble Bar WA (Pilbara, remote)",
+   "closing": "20 Jan 2027 (quotes)",
+   "whyFits": "Trade list includes Reinforcement, Reinforcement Supply, Civil Works. Heavy industrial facility; remote site.",
+   "url": "https://estimateone.com/project/pilgangoora-permanent-hme-facility-design-and-construct/",
+   "budget": "$100m - $200m"
+  },
+  {
+   "id": "e1-gmas-stage-10-year-7-hub",
+   "kind": "subcontract",
+   "title": "GMAS Stage 10 Year 7 Hub",
+   "source": "EstimateOne (E1)",
+   "organisation": "Builder(s) not shown publicly",
+   "location": "Yalyalup (Busselton area) WA",
+   "closing": "13 Jan 2027 (quotes)",
+   "whyFits": "Trade list includes Reinforcement, Concrete, Formwork. School building.",
+   "url": "https://estimateone.com/project/gmas-stage-10-year-7-hub/",
+   "budget": "$3m - $4m"
+  },
+  {
+   "id": "e1-mel-maria-catholic-primary-school-stage-18",
+   "kind": "subcontract",
+   "title": "Mel Maria Catholic Primary School - Stage 18",
+   "source": "EstimateOne (E1)",
+   "organisation": "Builder(s) not shown publicly",
+   "location": "Attadale WA",
+   "closing": "18 Jan 2027 (quotes)",
+   "whyFits": "Trade list includes Reinforcement, Concrete, Formwork, Civil Works.",
+   "url": "https://estimateone.com/project/mel-maria-catholic-primary-school-stage-18/",
+   "budget": "$2m - $3m"
+  },
+  {
+   "id": "e1-bethel-presbyterian-church-redeveploment",
+   "kind": "subcontract",
+   "title": "Bethel Presbyterian Church Redevelopment",
+   "source": "EstimateOne (E1)",
+   "organisation": "Builder(s) not shown publicly",
+   "location": "East Victoria Park WA",
+   "closing": "25 Jan 2027 (quotes)",
+   "whyFits": "Trade list includes Reinforcement Supply and Concrete (supply listed, not fixing).",
+   "url": "https://estimateone.com/project/bethel-presbyterian-church-redeveploment/",
+   "budget": "$5m - $10m"
+  },
+  {
+   "id": "wa-71227",
+   "kind": "head_tender",
+   "title": "Replacement of Congdon Street Bridge (Br No: 902), over Rail at Swanbourne Train Station",
+   "source": "Tenders WA",
+   "organisation": "Main Roads Western Australia",
+   "location": "Swanbourne/Claremont, Perth Metropolitan",
+   "closing": "5 Feb 2027 2:30 PM AWST",
+   "whyFits": "Bridge replacement with civil and road works; bridge decks, abutments and approaches need reinforcement. Head tender requires pre-qualification B3 & R3 and a mandatory briefing (held 13 Nov 2026), so the route is quoting the bidding bridge contractors.",
+   "url": "https://www.tenders.wa.gov.au/watenders/tender/display/tender-details.action?id=71227&action=display-tender-details",
+   "ref": "MRWA002226"
+  },
+  {
+   "id": "wa-71838",
+   "kind": "head_tender",
+   "title": "Bentley Health Service Surgicentre - Main Works",
+   "source": "Tenders WA",
+   "organisation": "Department of Transport and Major Infrastructure (OMID)",
+   "location": "Bentley, Perth Metropolitan",
+   "closing": "3 Mar 2027 2:30 PM AWST",
+   "whyFits": "Construct-only main works for a new hospital building (theatres, ward); large structural concrete scope likely.",
+   "url": "https://www.tenders.wa.gov.au/watenders/tender/display/tender-details.action?id=71838&action=display-tender-details",
+   "ref": "OMID2026201"
+  },
+  {
+   "id": "wa-71776",
+   "kind": "head_tender",
+   "title": "Department of Education - Byford North Central Primary School - Construction of a new primary school (EOI)",
+   "source": "Tenders WA",
+   "organisation": "Department of Housing and Works",
+   "location": "Byford, Peel",
+   "closing": "20 Jan 2027 2:30 PM AWST",
+   "whyFits": "New school build; slabs, footings. EOI for Level 5 Conventional pre-qualified builders.",
+   "url": "https://www.tenders.wa.gov.au/watenders/tender/display/tender-details.action?id=71776&action=display-tender-details",
+   "ref": "EOIDHW0644026"
+  },
+  {
+   "id": "wa-71730",
+   "kind": "head_tender",
+   "title": "Department of Education - Champion Bay Senior High School - Sports Hall & Associated Works",
+   "source": "Tenders WA",
+   "organisation": "Department of Housing and Works",
+   "location": "Geraldton (Mid West)",
+   "closing": "5 Feb 2027 2:30 PM AWST",
+   "whyFits": "Head tender for the same project listed on E1 with Reinforcement trades. Level 5 Conventional pre-qualified builders.",
+   "url": "https://www.tenders.wa.gov.au/watenders/tender/display/tender-details.action?id=71730&action=display-tender-details",
+   "ref": "DHW0305225"
+  },
+  {
+   "id": "wa-71823",
+   "kind": "head_tender",
+   "title": "Department of Education - Landsdale Primary School - Covered Assembly Area EC25",
+   "source": "Tenders WA",
+   "organisation": "Department of Housing and Works",
+   "location": "Landsdale, Perth Metropolitan",
+   "closing": "22 Jan 2027 2:30 PM AWST",
+   "whyFits": "New covered assembly area; footings/slab reinforcement likely. Level 2 Conventional builders. E1 copy lists Concrete but not Reinforcement.",
+   "url": "https://www.tenders.wa.gov.au/watenders/tender/display/tender-details.action?id=71823&action=display-tender-details",
+   "ref": "DHW0485325"
+  },
+  {
+   "id": "wa-71596",
+   "kind": "head_tender",
+   "title": "Denham Operations Base - Shed Construction and Associated Civil Works",
+   "source": "Tenders WA",
+   "organisation": "Department of Biodiversity, Conservation and Attractions",
+   "location": "Denham, Gascoyne",
+   "closing": "27 Jan 2027 2:30 PM AWST",
+   "whyFits": "Sheds plus civil works and site preparation, separable portions; slab reinforcement likely. Regional.",
+   "url": "https://www.tenders.wa.gov.au/watenders/tender/display/tender-details.action?id=71596&action=display-tender-details",
+   "ref": "DBCA419WT0872026"
+  },
+  {
+   "id": "wa-71721",
+   "kind": "head_tender",
+   "title": "Department of Education - WA College of Agriculture Cunderdin - Construction of New Piggery Effluent Ponds & Associated Works",
+   "source": "Tenders WA",
+   "organisation": "Department of Housing and Works",
+   "location": "Cunderdin, Wheatbelt",
+   "closing": "20 Jan 2027 2:30 PM AWST",
+   "whyFits": "Pond/liquid waste facility construction; concrete structures may need reinforcement (not confirmed in listing).",
+   "url": "https://www.tenders.wa.gov.au/watenders/tender/display/tender-details.action?id=71721&action=display-tender-details",
+   "ref": "DHW0313926"
+  },
+  {
+   "id": "wa-71304",
+   "kind": "head_tender",
+   "title": "Infrastructure Expansion to Alleviate Congestion and Capacity Constraints at Kwinana Bulk Jetty (EOI)",
+   "source": "Tenders WA",
+   "organisation": "Department of Treasury and Finance",
+   "location": "Kwinana, Perth Metropolitan",
+   "closing": "6 Jan 2027 4:00 PM AWST",
+   "whyFits": "Civil engineering EOI for port infrastructure solutions; possible future marine/civil concrete packages. Early stage.",
+   "url": "https://www.tenders.wa.gov.au/watenders/tender/display/tender-details.action?id=71304&action=display-tender-details",
+   "ref": "DTFEOI202611"
+  },
+  {
+   "id": "wa-71621",
+   "kind": "head_tender",
+   "title": "Mount Augustus National Park - Road and Car Park Upgrades",
+   "source": "Tenders WA",
+   "organisation": "Department of Biodiversity, Conservation and Attractions",
+   "location": "Gascoyne (remote)",
+   "closing": "12 Jan 2027 2:30 PM AWST",
+   "whyFits": "Civil construction of car parks and roads; weak fit unless concrete structures/culverts are included.",
+   "url": "https://www.tenders.wa.gov.au/watenders/tender/display/tender-details.action?id=71621&action=display-tender-details",
+   "ref": "DBCA419WT0812026"
+  },
+  {
+   "id": "wa-71812",
+   "kind": "head_tender",
+   "title": "Panel Contract for the Construction and Maintenance of Road Related Structures and Culverts within Western Australia",
+   "source": "Tenders WA",
+   "organisation": "Main Roads Western Australia",
+   "location": "Statewide",
+   "closing": "28 Jan 2027 2:30 PM AWST",
+   "whyFits": "Bridges, gantries, culverts. BUT the panel is already established and now only accepts applications including Category J (kerbing and minor concrete) and/or Category E (culvert sleeving and lining). Low direct fit for steel fixing.",
+   "url": "https://www.tenders.wa.gov.au/watenders/tender/display/tender-details.action?id=71812&action=display-tender-details",
+   "ref": "MRWA015624A"
+  },
+  {
+   "id": "at-5d0bd450-aec5-4aff-afcc-5b743bb79553",
+   "kind": "head_tender",
+   "title": "Fleet Base West Building Refurbishment, WA",
+   "source": "AusTender",
+   "organisation": "Department of Defence - DSRG",
+   "location": "HMAS Stirling, WA",
+   "closing": "25 Jan 2027 12:00 pm ACT time (9:00 AM AWST)",
+   "whyFits": "Refurbishment including structural works; reinforcement scope unknown. Full scope needs a signed confidentiality agreement.",
+   "url": "https://www.tenders.gov.au/Atm/Show/5d0bd450-aec5-4aff-afcc-5b743bb79553",
+   "ref": "S-EST11228"
+  },
+  {
+   "id": "at-7e228fdd-bfe6-4e43-a957-9afc4d1dc44b",
+   "kind": "head_tender",
+   "title": "Fleet Base West and Henderson Defence Precinct Building Works, WA",
+   "source": "AusTender",
+   "organisation": "Department of Defence - DSRG",
+   "location": "HMAS Stirling and Henderson, WA",
+   "closing": "4 Feb 2027 12:00 pm ACT time (9:00 AM AWST)",
+   "whyFits": "Building upgrades incl. drainage upgrades and pavement remediation; weak-moderate fit.",
+   "url": "https://www.tenders.gov.au/Atm/Show/7e228fdd-bfe6-4e43-a957-9afc4d1dc44b",
+   "ref": "S-EST11225"
+  },
+  {
+   "id": "tl-swan-1181092",
+   "kind": "head_tender",
+   "title": "RFT26KM97 - Additions and Alterations to Ellenbrook District Open Space North Pavilion",
+   "source": "TenderLink (City of Swan public list)",
+   "organisation": "City of Swan",
+   "location": "Ellenbrook WA",
+   "closing": "20 Jan 2027 2:00 PM AWST",
+   "whyFits": "Head tender; E1 lists the same project with Reinforcement trades for builder quotes. Details need free TenderLink registration.",
+   "url": "https://portal.tenderlink.com/swancity/alltenders/",
+   "ref": "SWAN-1181092"
+  },
+  {
+   "id": "at-c1792ccb-bcde-47cd-b317-c0d900db06bd",
+   "kind": "pipeline",
+   "title": "EST02151 Harold E Holt Redevelopment (notice of shortlisted companies)",
+   "source": "AusTender",
+   "organisation": "Department of Defence - DSRG",
+   "location": "Exmouth, WA",
+   "closing": "Notice; RFT to shortlisted companies anticipated Q2 2027",
+   "whyFits": "Project over $200m incl. civil and structural works. Shortlisted managing contractors named: Built Pty Limited and Seymour Whyte Constructions Pty Ltd (JV), CPB Contractors Pty Limited, Multiplex Constructions Pty Ltd, Sitzler Pty Ltd. Possible future subcontract partners.",
+   "url": "https://www.tenders.gov.au/Atm/Show/c1792ccb-bcde-47cd-b317-c0d900db06bd",
+   "ref": "AZ6643",
+   "partners": [
+    "Built Pty Limited and Seymour Whyte Constructions Pty Ltd (JV)",
+    "CPB Contractors Pty Limited",
+    "Multiplex Constructions Pty Ltd",
+    "Sitzler Pty Ltd"
+   ]
+  },
+  {
+   "id": "wa-71748",
+   "kind": "pipeline",
+   "title": "Greenwood Station Multi-Storey Car Park (Early Tender Advice)",
+   "source": "Tenders WA",
+   "organisation": "Public Transport Authority",
+   "location": "Greenwood, Perth Metropolitan",
+   "closing": "Estimated advertising 29 Jan 2027",
+   "whyFits": "Multi-storey concrete car park; strong future reinforcement demand.",
+   "url": "https://www.tenders.wa.gov.au/watenders/tender/display/tender-details.action?id=71748&action=display-tender-details",
+   "ref": "ETA260089"
+  },
+  {
+   "id": "wa-71701",
+   "kind": "pipeline",
+   "title": "Lumsden Point - Work Package 19 - Wharf Laydown Area Civils (Early Tender Advice)",
+   "source": "Tenders WA",
+   "organisation": "Pilbara Ports Authority",
+   "location": "Port Hedland, Pilbara",
+   "closing": "Estimated advertising 18 Jan 2027",
+   "whyFits": "Civil package: earthworks, stormwater drainage; possible concrete structures. Remote.",
+   "url": "https://www.tenders.wa.gov.au/watenders/tender/display/tender-details.action?id=71701&action=display-tender-details",
+   "ref": "ETAPPAT0327"
+  },
+  {
+   "id": "wa-71181",
+   "kind": "pipeline",
+   "title": "Department of Education - Delivery of two new primary schools within the greater Perth metropolitan region (Early Tender Advice)",
+   "source": "Tenders WA",
+   "organisation": "Department of Housing and Works",
+   "location": "Perth Metropolitan",
+   "closing": "Estimated advertising 16 Feb 2027",
+   "whyFits": "Two new schools; slabs and footings.",
+   "url": "https://www.tenders.wa.gov.au/watenders/tender/display/tender-details.action?id=71181&action=display-tender-details",
+   "ref": "ETADHW0644026"
+  },
+  {
+   "id": "wa-71728",
+   "kind": "pipeline",
+   "title": "Department of Education - Sutherland Dianella Primary School - New classroom block addition (Early Tender Advice)",
+   "source": "Tenders WA",
+   "organisation": "Department of Housing and Works",
+   "location": "Dianella, Perth Metropolitan",
+   "closing": "Estimated advertising 3 Feb 2027",
+   "whyFits": "New classroom block; footings/slabs.",
+   "url": "https://www.tenders.wa.gov.au/watenders/tender/display/tender-details.action?id=71728&action=display-tender-details",
+   "ref": "ETADHW0080826"
+  }
+ ],
+ "sources": [
+  {
+   "source": "Tenders WA (open list + Early Tender Advice + detail pages)",
+   "feasible": "yes",
+   "notes": "Public HTML readable with curl and a browser User-Agent (plain fetch got 403). Needs a cookie session. No RSS found. Detail pages open without login. Login only needed to download some docs or respond."
+  },
+  {
+   "source": "AusTender",
+   "feasible": "yes",
+   "notes": "Public RSS feed https://www.tenders.gov.au/public_data/rss/rss.xml works with curl. Site says it will be offline from 5pm AEDT Thu 24 Dec 2026 to 5pm AEDT Sun 3 Jan 2027 (2pm AWST 24 Dec to 2pm AWST 3 Jan). Few WA construction ATMs; mostly Defence."
+  },
+  {
+   "source": "EstimateOne public project pages",
+   "feasible": "partly",
+   "notes": "Public project pages and sitemaps (rb_project-sitemap*.xml) readable without login; they list trades, closing date, budget, location. Builder names and documents need an account; free accounts see limited tenders per month. Best source for actual reinforcement subcontract requests."
+  },
+  {
+   "source": "TenderLink council public lists",
+   "feasible": "partly",
+   "notes": "Public list pages (portal.tenderlink.com/<council>/alltenders/) readable via web reader; curl blocked by bot protection. Notice details/documents need free supplier registration. Each council has its own slug."
+  },
+  {
+   "source": "Airtasker",
+   "feasible": "poor",
+   "notes": "Direct requests blocked by Cloudflare (403). Public job pages readable via web reader only, without task links. Mostly small household tasks, low relevance."
+  },
+  {
+   "source": "Facebook public pages/groups",
+   "feasible": "no (without login or approved API)",
+   "notes": "Not readable without login from here. Private groups cannot be scanned automatically without membership."
+  },
+  {
+   "source": "Paid aggregators (Australian Tenders, GovMarket, etc.)",
+   "feasible": "no without paid account",
+   "notes": "Not relied on; details often behind subscription."
+  }
+ ],
+ "checkedNoMatch": [
+  {
+   "source": "Airtasker",
+   "result": "Public 'Concreting Jobs in Perth' page opened (via web reader; direct curl got a Cloudflare 403). Open tasks shown were small household jobs (IKEA kitchen, bath, carport kit, engineering advice); none for steel fixing/reinforcement. No individual task URLs were exposed."
+  },
+  {
+   "source": "Facebook",
+   "result": "Not readable without login from here: facebook.com returned HTTP 400 and mbasic said browser not supported; a public group fetch timed out. Search snippets only showed old posts (Dec 2025) or hiring posts, not opportunities. Nothing recorded."
+  },
+  {
+   "source": "Council TenderLink lists",
+   "result": "Opened public lists for Claremont, Joondalup, Kwinana, Melville, Canning, Bayswater, Mandurah, Fremantle, Vincent, Perth, Swan, South Perth, Karratha, Busselton. Construction-type open items with weak fit: Claremont RFT 08-2026 Road Rehabilitation Gugeri Street (closes 29 Jan 2027), Mandurah T35-2026 Demolition and Construction of Beach Access Ways (closes 19 Jan 2027), Swan Midland Sports Complex refurbishment (closes 20 Jan 2027). Swan pavilion listed above. Stirling, Cockburn, Wanneroo, Rockingham, Armadale, Gosnells portal slugs not resolved."
+  },
+  {
+   "source": "Buildon Construction tenders page",
+   "result": "Excluded: page shows placeholder 'ABN: XX XXX XXX XXX', looks like a template, not reliable."
+  },
+  {
+   "source": "EstimateOne generic listings",
+   "result": "Two live E1 projects (City of Swan pavilion additions & alterations; Hacienda Park pergolas renewal) show a 105-trade default list that includes Reinforcement, so they were not counted as reinforcement-specific."
+  }
+ ]
+}

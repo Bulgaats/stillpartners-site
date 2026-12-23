@@ -6,6 +6,8 @@ import { PublicFooter } from "@/components/layout/public-footer";
 import { PublicNav } from "@/components/layout/public-nav";
 import { publicImages } from "@/lib/public-images";
 import { getPublicI18n } from "@/lib/i18n/server";
+import { ChristmasGreetingHero } from "@/components/seasonal/christmas-greeting-hero";
+import { isChristmasGreetingActive } from "@/lib/seasonal/christmas-greeting";
 
 export const metadata = {
   title: "Steel Fixing & Reinforcement Subcontract Services Perth | Still Partners",
@@ -18,13 +20,22 @@ export default async function HomePage({
   searchParams?: Promise<{ message?: string }>;
 }) {
   const params = await searchParams;
-  const { t } = await getPublicI18n();
+  const { lang, t } = await getPublicI18n();
+  const christmas = isChristmasGreetingActive();
   const projectImages = [publicImages.projects, publicImages.contractor, publicImages.services];
 
   return (
     <>
       <PublicNav />
-      <main className="bg-[#f6f3ec]">
+      <main className={christmas ? "bg-[#f7f1e6]" : "bg-[#f6f3ec]"}>
+        {christmas ? (
+          <ChristmasGreetingHero
+            joinContractorLabel={t.home.joinContractor}
+            lang={lang}
+            projectEnquiryLabel={t.home.projectEnquiry}
+          />
+        ) : null}
+        {christmas ? null : (
         <section className="relative isolate min-h-[calc(100dvh-72px)] overflow-hidden bg-[#11181d] text-white">
           <Image
             alt="Premium Perth construction site with cranes and reinforcement work"
@@ -95,6 +106,7 @@ export default async function HomePage({
             </div>
           </div>
         </section>
+        )}
 
         <section className="mx-auto grid max-w-6xl gap-8 px-4 py-16 lg:grid-cols-[0.85fr_1.15fr] lg:items-center">
           <div>
@@ -165,9 +177,9 @@ export default async function HomePage({
           </div>
         </section>
 
-        <section className="bg-[#11181d] py-16 text-white">
+        <section className={christmas ? "border-y border-[#c9a45c]/30 bg-[#fbf7ef] py-16 text-[#1b2f4b]" : "bg-[#11181d] py-16 text-white"}>
           <div className="mx-auto max-w-6xl px-4">
-            <p className="text-sm font-black uppercase tracking-wide text-orange-400">
+            <p className={christmas ? "text-sm font-black uppercase tracking-wide text-[#c9622a]" : "text-sm font-black uppercase tracking-wide text-orange-400"}>
               {t.home.whyEyebrow}
             </p>
             <h2 className="mt-3 max-w-3xl text-4xl font-black leading-tight">
@@ -175,7 +187,7 @@ export default async function HomePage({
             </h2>
             <div className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
               {t.home.reasons.map((reason) => (
-                <div className="rounded-lg border border-white/10 bg-white/5 p-5" key={reason}>
+                <div className={christmas ? "rounded-lg border border-[#c9a45c]/40 bg-white p-5 shadow-sm" : "rounded-lg border border-white/10 bg-white/5 p-5"} key={reason}>
                   <p className="text-lg font-black">{reason}</p>
                 </div>
               ))}
@@ -227,7 +239,7 @@ export default async function HomePage({
         </section>
 
         <section className="relative isolate overflow-hidden bg-orange-500 px-4 py-12 text-white">
-          <div className="absolute inset-0 -z-10 bg-gradient-to-r from-orange-600 via-orange-500 to-[#11181d]" />
+          <div className={christmas ? "absolute inset-0 -z-10 bg-gradient-to-r from-[#b5551f] via-[#c9622a] to-[#a9763a]" : "absolute inset-0 -z-10 bg-gradient-to-r from-orange-600 via-orange-500 to-[#11181d]"} />
           <div className="mx-auto grid max-w-6xl gap-6 lg:grid-cols-[0.9fr_1.1fr] lg:items-center">
             <div className="overflow-hidden rounded-lg bg-[#11181d] shadow-panel">
               <Image
@@ -306,7 +318,7 @@ export default async function HomePage({
           </form>
         </section>
       </main>
-      <PublicFooter />
+      <PublicFooter tone={christmas ? "light" : "dark"} />
     </>
   );
 }
