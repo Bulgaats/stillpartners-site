@@ -32,10 +32,11 @@ export default async function ContactPage({
           </div>
           <div className="mt-5 overflow-hidden rounded-lg bg-[#11181d] shadow-panel">
             <Image
-              alt="Still Partners Perth contact visual"
+              alt={publicImages.contact.alt}
               className="h-56 w-full object-cover opacity-90"
               height={360}
-              src={publicImages.contact}
+              src={publicImages.contact.src}
+              style={{ objectPosition: publicImages.contact.objectPosition }}
               unoptimized
               width={640}
             />

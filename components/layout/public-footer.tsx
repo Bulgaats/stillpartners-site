@@ -18,7 +18,8 @@ export async function PublicFooter({ tone = "dark" }: { tone?: "dark" | "light" 
         aria-hidden="true"
         className={`absolute inset-0 -z-20 size-full object-cover ${light ? "opacity-[0.04]" : "opacity-10"}`}
         fill
-        src={publicImages.contact}
+        src={publicImages.contact.src}
+        style={{ objectPosition: publicImages.contact.objectPosition }}
         unoptimized
       />
       {light ? null : (

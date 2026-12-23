@@ -22,10 +22,11 @@ export default async function AboutPage() {
         </div>
         <div className="overflow-hidden rounded-lg bg-white shadow-panel">
           <Image
-            alt="Still Partners subcontract trade coordination"
+            alt={publicImages.about.alt}
             className="h-56 w-full object-cover"
             height={360}
-            src={publicImages.about}
+            src={publicImages.about.src}
+            style={{ objectPosition: publicImages.about.objectPosition }}
             unoptimized
             width={640}
           />
