@@ -59,7 +59,7 @@ const imageMeta: Record<PublicImageKey, { alt: string; objectPosition: string }>
   },
   projects: {
     alt: "Reinforcement workers on a steel deck in front of a curved multi-storey building under construction",
-    objectPosition: "50% 70%"
+    objectPosition: "50% 58%"
   },
   contractor: {
     alt: "Crew of steelfixers in hi-vis tying reinforcement mesh across a large concrete slab deck",

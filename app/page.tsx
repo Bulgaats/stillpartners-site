@@ -201,15 +201,14 @@ export default async function HomePage({
 
         <section className="mx-auto max-w-6xl px-4 py-16">
           <div className="grid gap-5 lg:grid-cols-[1.15fr_0.85fr]">
-            <div className="relative overflow-hidden rounded-lg bg-[#11181d] shadow-panel">
+            <div className="relative min-h-96 overflow-hidden rounded-lg bg-[#11181d] shadow-panel lg:h-full">
               <Image
                 alt={publicImages.projects.alt}
-                className="h-96 w-full object-cover opacity-90"
-                height={620}
+                className="object-cover opacity-90"
+                fill
                 src={publicImages.projects.src}
                 style={{ objectPosition: publicImages.projects.objectPosition }}
                 unoptimized
-                width={1440}
               />
               <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 to-transparent p-6 text-white">
                 <p className="text-xs font-black uppercase tracking-[0.24em] text-orange-300">
