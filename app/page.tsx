@@ -22,7 +22,7 @@ export default async function HomePage({
   const params = await searchParams;
   const { lang, t } = await getPublicI18n();
   const christmas = isChristmasGreetingActive();
-  const projectImages = [publicImages.projects, publicImages.contractor, publicImages.services];
+  const projectImages = [publicImages.projectCard1, publicImages.projectCard2, publicImages.projectCard3];
 
   return (
     <>
@@ -38,11 +38,12 @@ export default async function HomePage({
         {christmas ? null : (
         <section className="relative isolate min-h-[calc(100dvh-72px)] overflow-hidden bg-[#11181d] text-white">
           <Image
-            alt="Premium Perth construction site with cranes and reinforcement work"
+            alt={publicImages.hero.alt}
             className="absolute inset-0 -z-20 size-full object-cover opacity-55 saturate-125"
             fill
             priority
-            src={publicImages.hero}
+            src={publicImages.hero.src}
+            style={{ objectPosition: publicImages.hero.objectPosition }}
             unoptimized
           />
           <div className="absolute inset-0 -z-10 bg-gradient-to-br from-[#071117] via-[#11181d]/88 to-[#11181d]/45" />
@@ -83,10 +84,11 @@ export default async function HomePage({
             </div>
             <div className="overflow-hidden rounded-lg border border-white/15 bg-white/10 shadow-2xl backdrop-blur">
               <Image
-                alt="Steelfixing and construction subcontract trade detail"
+                alt={publicImages.services.alt}
                 className="h-48 w-full object-cover opacity-95"
                 height={360}
-                src={publicImages.services}
+                src={publicImages.services.src}
+                style={{ objectPosition: publicImages.services.objectPosition }}
                 unoptimized
                 width={640}
               />
@@ -119,10 +121,11 @@ export default async function HomePage({
           </div>
           <div className="grid gap-5 sm:grid-cols-[0.95fr_1.05fr] sm:items-center">
             <Image
-              alt="Still Partners construction project support"
+              alt={publicImages.about.alt}
               className="h-64 w-full rounded-lg object-cover shadow-panel"
               height={360}
-              src={publicImages.about}
+              src={publicImages.about.src}
+              style={{ objectPosition: publicImages.about.objectPosition }}
               unoptimized
               width={640}
             />
@@ -157,10 +160,11 @@ export default async function HomePage({
             <div className="mt-8 grid gap-5 lg:grid-cols-[0.8fr_1.2fr]">
               <div className="overflow-hidden rounded-lg bg-blue-950 shadow-panel">
                 <Image
-                  alt="Construction services visual"
+                  alt={publicImages.services.alt}
                   className="h-full min-h-72 w-full object-cover opacity-90"
                   height={620}
-                  src={publicImages.services}
+                  src={publicImages.services.src}
+                  style={{ objectPosition: publicImages.services.objectPosition }}
                   unoptimized
                   width={760}
                 />
@@ -197,16 +201,18 @@ export default async function HomePage({
 
         <section className="mx-auto max-w-6xl px-4 py-16">
           <div className="grid gap-5 lg:grid-cols-[1.15fr_0.85fr]">
-            <div className="relative overflow-hidden rounded-lg bg-[#11181d] shadow-panel">
-              <Image
-                alt="Worksite project highlight with construction reinforcement"
-                className="h-96 w-full object-cover opacity-90"
-                height={620}
-                src={publicImages.projects}
-                unoptimized
-                width={1440}
-              />
-              <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 to-transparent p-6 text-white">
+            <div className="relative overflow-hidden rounded-lg bg-[#11181d] shadow-panel lg:h-full lg:min-h-96">
+              <div className="relative h-72 lg:absolute lg:inset-0 lg:h-auto">
+                <Image
+                  alt={publicImages.projects.alt}
+                  className="object-cover opacity-90"
+                  fill
+                  src={publicImages.projects.src}
+                  style={{ objectPosition: publicImages.projects.objectPosition }}
+                  unoptimized
+                />
+              </div>
+              <div className="bg-[#11181d] p-6 text-white lg:absolute lg:inset-x-0 lg:bottom-0 lg:bg-gradient-to-t lg:from-black/80 lg:to-transparent">
                 <p className="text-xs font-black uppercase tracking-[0.24em] text-orange-300">
                   {t.home.projectEyebrow}
                 </p>
@@ -219,10 +225,11 @@ export default async function HomePage({
               {t.home.projectHighlights.map((item, index) => (
                 <article className="grid overflow-hidden rounded-lg bg-white shadow-panel sm:grid-cols-[0.42fr_0.58fr]" key={item.title}>
                   <Image
-                    alt={item.title}
+                    alt={(projectImages[index] ?? publicImages.projects).alt}
                     className="h-32 w-full object-cover sm:h-full"
                     height={240}
-                    src={projectImages[index] ?? publicImages.projects}
+                    src={(projectImages[index] ?? publicImages.projects).src}
+                    style={{ objectPosition: (projectImages[index] ?? publicImages.projects).objectPosition }}
                     unoptimized
                     width={320}
                   />
@@ -243,10 +250,11 @@ export default async function HomePage({
           <div className="mx-auto grid max-w-6xl gap-6 lg:grid-cols-[0.9fr_1.1fr] lg:items-center">
             <div className="overflow-hidden rounded-lg bg-[#11181d] shadow-panel">
               <Image
-                alt="Construction subcontractors ready for project opportunities"
+                alt={publicImages.contractor.alt}
                 className="h-72 w-full object-cover opacity-95"
                 height={420}
-                src={publicImages.contractor}
+                src={publicImages.contractor.src}
+                style={{ objectPosition: publicImages.contractor.objectPosition }}
                 unoptimized
                 width={760}
               />
@@ -283,10 +291,11 @@ export default async function HomePage({
             </div>
             <div className="mt-5 overflow-hidden rounded-lg bg-[#11181d] shadow-panel">
               <Image
-                alt="Still Partners contact credibility visual"
+                alt={publicImages.contact.alt}
                 className="h-56 w-full object-cover opacity-90"
                 height={360}
-                src={publicImages.contact}
+                src={publicImages.contact.src}
+                style={{ objectPosition: publicImages.contact.objectPosition }}
                 unoptimized
                 width={640}
               />

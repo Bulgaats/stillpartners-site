@@ -26,10 +26,11 @@ export default async function BecomeClientPage({
             {t.client.copy}
           </p>
           <Image
-            alt="Construction project enquiry visual"
+            alt={publicImages.services.alt}
             className="mt-6 h-56 w-full rounded-lg object-cover shadow-panel"
             height={360}
-            src={publicImages.services}
+            src={publicImages.services.src}
+            style={{ objectPosition: publicImages.services.objectPosition }}
             unoptimized
             width={640}
           />

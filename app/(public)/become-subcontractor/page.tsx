@@ -26,10 +26,11 @@ export default async function BecomeSubcontractorPage({
             {t.subcontractor.copy}
           </p>
           <Image
-            alt="Subcontractor construction opportunity"
+            alt={publicImages.contractor.alt}
             className="mt-6 h-56 w-full rounded-lg object-cover shadow-panel"
             height={360}
-            src={publicImages.contractor}
+            src={publicImages.contractor.src}
+            style={{ objectPosition: publicImages.contractor.objectPosition }}
             unoptimized
             width={640}
           />
