@@ -46,11 +46,11 @@ export const HQ_ROOM_ORDER:HqRoomId[]=['ceo','hr','ops','finance','sales','archi
 export const HQ_HANDOFFS:HqHandoff[]=[
  {from:'ops',to:'finance',label:'Цаг → нэхэмжлэх'},
  {from:'hr',to:'ops',label:'Индукц → талбай'},
+ {from:'sales',to:'ops',label:'Ажил → баг'},
  {from:'ops',to:'archive',label:'Ажил → архив'},
  {from:'finance',to:'archive',label:'Баримт → архив'},
  {from:'hr',to:'archive',label:'Бичиг → архив'},
- {from:'sales',to:'archive',label:'Тендер → архив'},
- {from:'audit',to:'ceo',label:'Аудит → захирал'}
+ {from:'audit',to:'ceo',label:'Аудит → CEO'}
 ];
 
 export function billingTonnes(hours:number){

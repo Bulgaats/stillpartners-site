@@ -300,7 +300,7 @@ export async function loadHqSummary():Promise<HqSummary>{
  const rooms:HqSummary['rooms']={
   ceo:room({
    id:'ceo',label:'CEO · Захирал',short:'Захирал',count:reviewTotal,warn:reviewTotal>0,
-   summary:'Захирал · Булгаа. Бүх албаны хяналт шаардсан ажлын нийлбэр. HQ нь зөвхөн харуулна.',
+   summary:'Эзэмшигч Булгаа AI CEO-гийн дээр сууна. CEO албадад ажил хуваарилна. HQ төлбөр, имэйл, устгал хийхгүй.',
    metrics:[
     {label:'Хянах ажил',value:formatHqNumber(reviewTotal),hint:'Бүх албаны нээлттэй анхааруулга'},
     {label:'Батлагдаагүй цаг',value:formatHqNumber(unapprovedCount)},
@@ -316,7 +316,7 @@ export async function loadHqSummary():Promise<HqSummary>{
     {href:'/office/tenders',label:'Тендер'},
     {href:'/office/connections',label:'Холболт'}
    ],
-   notes:['Захирал · Булгаа','Шийдвэр, төлбөр, илгээлт одоогийн Office хуудсаар хийгдэнэ.']
+   notes:['Эзэмшигч · Булгаа CEO-гийн дээр.','Шийдвэр, төлбөр, илгээлт одоогийн Office хуудсаар хийгдэнэ.']
   }),
   hr:room({
    id:'hr',label:'Хүний нөөц (HR)',short:'Хүний нөөц',count:pendingInductions.length+expiringDocuments,warn:pendingInductions.length+expiringDocuments>0,
@@ -376,7 +376,7 @@ export async function loadHqSummary():Promise<HqSummary>{
   }),
   archive:room({
    id:'archive',label:'Дундын Архив',short:'Архив',count:officeDocuments.length+documentFiles.length,warn:false,
-   summary:'Компани, гэрээт, харилцагчийн архивласан баримт болон сүүлийн хуулалт.',
+   summary:'Архив бол алба биш, төв шүүгээ: Company/, HR/, Operations/, Finance/. Өдрийн цагийн архив устахгүй. Инвойс зөвхөн төлөгдсөн үед нэг удаа архивлана.',
    metrics:[
     {label:'Баримтын бүртгэл',value:formatHqNumber(officeDocuments.length)},
     {label:'Хадгалсан файл',value:formatHqNumber(documentFiles.length)},
@@ -385,7 +385,7 @@ export async function loadHqSummary():Promise<HqSummary>{
    ],
    records:archiveRecords,
    links:[{href:'/office',label:'Documents нээх'},{href:'/office/mail',label:'Gmail эх сурвалж'}],
-   notes:['Бүх алба баримтаа Дундын Архив руу холбоно.']
+   notes:['Filing cabinet only: Company/, HR/, Operations/, Finance/.']
   }),
   audit:room({
    id:'audit',label:'Аудит',short:'Аудит',count:auditExceptions.length,warn:auditExceptions.length>0,
@@ -398,7 +398,7 @@ export async function loadHqSummary():Promise<HqSummary>{
    ],
    records:auditRecords,
    links:[{href:'/office',label:'Office нээх'},{href:'/office/payrun',label:'Төлбөр тулгах'}],
-   notes:['Аудит захиралд шууд тайлагнана. HQ нь бие даасан аудит хийхгүй.']
+   notes:['Independent Audit checks cross-department results and reports to the owner.']
   })
  };
 

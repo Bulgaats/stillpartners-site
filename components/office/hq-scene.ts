@@ -27,7 +27,7 @@ const COLORS:Record<HqRoomId,string>={
  audit:'#f0a35e'
 };
 
-const RING:HqRoomId[]=['hr','ops','finance','sales','archive','audit'];
+const RING:HqRoomId[]=['hr','ops','finance','sales','audit'];
 
 function pods():Pod[]{
  const list:Pod[]=[{id:'ceo',x:0,y:0,z:0,color:COLORS.ceo,gold:true}];
@@ -35,6 +35,7 @@ function pods():Pod[]{
   const a=-Math.PI/2+i*(Math.PI*2/RING.length);
   list.push({id,x:Math.cos(a)*13.2,y:0,z:Math.sin(a)*11.4,color:COLORS[id],gold:false});
  });
+ list.push({id:'archive',x:0,y:0,z:16.8,color:COLORS.archive,gold:false});
  return list;
 }
 
@@ -316,9 +317,51 @@ export class HqScene{
   ctx.beginPath();
   ctx.ellipse(base.x,base.y-r*0.08,r*0.78,r*0.28,0,0,Math.PI*2);
   ctx.fill();
-  this.drawDesk(pod,base,r);
-  this.drawRobot(pod,base,r,time);
+  if(pod.id==='archive')this.drawCabinets(base,r);
+  else if(this.state.room===pod.id)this.drawTeam(pod,base,r,time);
+  else{
+   this.drawDesk(pod,base,r);
+   this.drawRobot(pod,base,r,time);
+  }
+  if(pod.gold)this.drawOwner(base,r,time);
   ctx.restore();
+ }
+
+ private drawOwner(base:{x:number;y:number},r:number,time:number){
+  const ctx=this.ctx;
+  const bob=this.reduced?0:Math.sin(time*1.2)*1.4;
+  ctx.fillStyle='#f7e7b0';
+  ctx.beginPath();
+  ctx.ellipse(base.x,base.y-r*1.15+bob,r*0.16,r*0.14,0,0,Math.PI*2);
+  ctx.fill();
+  ctx.fillStyle='#f0c14b';
+  ctx.fillRect(base.x-r*0.12,base.y-r*0.98+bob,r*0.24,r*0.16);
+ }
+
+ private drawCabinets(base:{x:number;y:number},r:number){
+  const ctx=this.ctx;
+  for(const [i,label] of ['Co','HR','Op','Fi'].entries()){
+   const x=base.x-r*0.54+i*r*0.36;
+   ctx.fillStyle='#1a1430';
+   ctx.fillRect(x,base.y-r*0.62,r*0.3,r*0.5);
+   ctx.strokeStyle='#b794f6';
+   ctx.strokeRect(x,base.y-r*0.62,r*0.3,r*0.5);
+   ctx.fillStyle='#d7c6ff';
+   ctx.font='10px Arial';
+   ctx.fillText(label,x+4,base.y-r*0.34);
+  }
+ }
+
+ private drawTeam(pod:Pod,base:{x:number;y:number},r:number,time:number){
+  const roles=pod.gold?['CEO']:pod.id==='audit'?['Lead','Collect','Verify']:['Lead','Collect','Prepare','Verify'];
+  roles.forEach((role,i)=>{
+   const x=base.x+(i-(roles.length-1)/2)*r*0.42;
+   this.drawDesk(pod,{x,y:base.y},r*0.72);
+   this.drawRobot(pod,{x,y:base.y},r*0.72,time+i);
+   this.ctx.fillStyle='#c5d7e8';
+   this.ctx.font='10px Arial';
+   this.ctx.fillText(role,x-14,base.y+r*0.28);
+  });
  }
 
  private drawDesk(pod:Pod,base:{x:number;y:number},r:number){

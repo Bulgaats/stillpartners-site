@@ -5,7 +5,7 @@ import {loadHqSummary,hqLoadFailure} from '@/lib/office/hq-summary';
 import {HqCommandCenter} from '@/components/office/hq-command-center';
 import '@/components/office/hq.css';
 
-export const metadata:Metadata={title:'3D HQ · Still Partners Office',robots:{index:false,follow:false}};
+export const metadata:Metadata={title:'Digital Office · Still Partners',robots:{index:false,follow:false}};
 export const dynamic='force-dynamic';
 export const maxDuration=60;
 
