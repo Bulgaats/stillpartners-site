@@ -140,7 +140,7 @@ export function ceoReviewTotal(counts:{
 
 export function emptyHqSummary(today:string,generatedAt=new Date().toISOString()):HqSummary{
  const blank=(id:HqRoomId,label:string,short:string,links:HqLink[]):HqRoom=>({
-  id,label,short,count:0,warn:false,summary:'Амьд бүртгэл ачаалагдаагүй.',metrics:[],records:[],links,notes:['Энэ өрөө зөвхөн уншина. Office болон банкны бүртгэл өөрчлөгдөхгүй.']
+  id,label,short,count:0,warn:false,summary:'Энэ өрөөнд харуулах нээлттэй бүртгэл алга.',metrics:[],records:[],links,notes:['Энэ өрөө зөвхөн уншина. Office болон банкны бүртгэл өөрчлөгдөхгүй.']
  });
  return {
   generatedAt,today,source:'live',unavailable:['HQ summary'],

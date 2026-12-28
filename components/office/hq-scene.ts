@@ -19,11 +19,16 @@ const RING: {id:HqSceneRoom;color:number}[]=[
  {id:'hr',color:0xae9fff}
 ];
 
-function pods():PodSpec[]{
+function ringRadii(mobile:boolean){
+ return mobile?{x:9.1,z:16.4}:{x:13,z:12};
+}
+
+function pods(mobile=false):PodSpec[]{
+ const {x:rx,z:rz}=ringRadii(mobile);
  const list:PodSpec[]=[{id:'ceo',x:0,z:0,color:GOLD,gold:true}];
  RING.forEach((room,i)=>{
   const a=-Math.PI/2+i*(Math.PI*2/RING.length);
-  list.push({id:room.id,x:13*Math.cos(a),z:12*Math.sin(a),color:room.color,gold:false});
+  list.push({id:room.id,x:rx*Math.cos(a),z:rz*Math.sin(a),color:room.color,gold:false});
  });
  return list;
 }
@@ -37,6 +42,9 @@ export class HqScene{
  private onPick:(id:HqRoomId)=>void;
  private pods=pods();
  private groups=new Map<HqSceneRoom,THREE.Group>();
+ private paths=new Map<HqSceneRoom,THREE.Group>();
+ private mobileLayout=false;
+ private laidOut=false;
  private robots:{head:THREE.Object3D;arms:THREE.Object3D[]}[]=[];
  private dots:{mesh:THREE.Object3D;length:number;from:HqSceneRoom;to:HqSceneRoom}[]=[];
  private globe:THREE.Object3D|null=null;
@@ -106,6 +114,7 @@ export class HqScene{
   this.camera.updateProjectionMatrix();
   this.renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.6));
   this.renderer.setSize(w,h,false);
+  this.layout(window.innerWidth<=720);
  }
 
  reset(){
@@ -197,12 +206,14 @@ export class HqScene{
   if(pod.id!=='ceo'){
    const path=new THREE.Group();
    this.scene.add(path);
+   this.paths.set(pod.id,path);
    path.rotation.y=Math.atan2(pod.x,pod.z);
    const length=Math.hypot(pod.x,pod.z);
    this.box(path,DARK,0,-.31,length/2,.42,.17,length);
    for(const side of [-1,1])this.box(path,pod.color,side*.13,-.2,length/2,.037,.04,length,true);
    const dot=this.ball(path,0xf7ffff,0,-.14,0,.12,true);
    this.dots.push({mesh:dot,length,from:'ceo',to:pod.id});
+   path.userData.length=length;
   }
 
   this.cyl(group,DARK,-.65,3.47,.8);
@@ -284,19 +295,51 @@ export class HqScene{
   }
  }
 
+ private layout(mobile:boolean){
+  if(this.laidOut&&this.mobileLayout===mobile)return;
+  this.laidOut=true;
+  this.mobileLayout=mobile;
+  this.pods=pods(mobile);
+  for(const pod of this.pods){
+   const group=this.groups.get(pod.id);
+   if(group)group.position.set(pod.x,0,pod.z);
+   const path=this.paths.get(pod.id);
+   if(!path)continue;
+   const length=Math.hypot(pod.x,pod.z);
+   const prev=Number(path.userData.length)||length;
+   path.rotation.y=Math.atan2(pod.x,pod.z);
+   path.scale.z=length/Math.max(prev,.001);
+   path.userData.length=length;
+   const dot=this.dots.find(item=>item.to===pod.id);
+   if(dot)dot.length=length;
+  }
+  const archive=this.groups.get('archive');
+  if(archive)archive.position.set(0,0,mobile?7.6:5.85);
+ }
+
  private buildArchive(){
   const cabinet=new THREE.Group();
-  cabinet.position.set(0,0,7.15);
+  cabinet.position.set(0,0,5.85);
+  cabinet.scale.setScalar(1.72);
   cabinet.userData.room='archive';
   this.scene.add(cabinet);
   this.groups.set('archive',cabinet);
-  this.box(cabinet,MID,0,.55,0,1.15,1.1,.72);
-  this.box(cabinet,DARK,0,.55,.38,1.02,.98,.08);
-  for(const y of [.28,.55,.82]){
-   this.box(cabinet,0xb794f6,0,y,.43,.86,.08,.03,true);
-   this.box(cabinet,LIGHT,.28,y,.44,.12,.04,.02,true);
+  this.cyl(cabinet,DARK,-.22,1.42,.32);
+  this.torus(cabinet,0xb794f6,-.04,1.34,.035);
+  this.box(cabinet,MID,0,1.02,0,1.92,1.92,1.12);
+  this.box(cabinet,DARK,0,1.02,.58,1.74,1.74,.08);
+  this.box(cabinet,0xb794f6,0,2.04,0,2.04,.12,1.2,true);
+  this.box(cabinet,LIGHT,0,2.12,0,1.2,.05,.28,true);
+  for(const y of [.42,1.02,1.62]){
+   this.box(cabinet,MID,0,y,.62,1.58,.46,.07);
+   this.box(cabinet,0xb794f6,0,y,.67,1.42,.1,.035,true);
+   this.box(cabinet,LIGHT,0,y,.72,.34,.1,.045,true);
+   this.box(cabinet,DARK,-.56,y,.68,.2,.2,.035);
+   this.box(cabinet,0x8d7ad6,-.56,y,.71,.1,.1,.02,true);
   }
-  this.box(cabinet,0xb794f6,0,1.14,0,1.2,.06,.76,true);
+  this.box(cabinet,MID,-.78,.2,.22,.18,.4,.78);
+  this.box(cabinet,MID,.78,.2,.22,.18,.4,.78);
+  this.box(cabinet,DARK,0,.08,.58,1.7,.08,.08);
  }
 
  private syncPins(){
@@ -390,19 +433,17 @@ export class HqScene{
   if(this.globe)this.globe.rotation.y=time*.34;
 
   const mobile=window.innerWidth<=720;
+  this.layout(mobile);
   const entered=Boolean(this.room);
-  const dist=(entered?(mobile?11.2:12.8):Math.max(60,59/this.camera.aspect))/this.zoom;
-  const pitch=entered?.34:this.pitch;
+  const overviewDist=mobile
+   ?Math.max(62,34/Math.max(this.camera.aspect,.42))
+   :Math.max(54,52/Math.max(this.camera.aspect,.72));
+  const archive=this.room==='archive';
+  const dist=(entered?(archive?(mobile?12.4:11.2):(mobile?13.2:11.4)):overviewDist)/this.zoom;
+  const pitch=entered?(archive?.3:mobile?.4:.34):this.pitch;
   const target=this.room?this.groups.get(this.room):null;
-  this.goal.set(target?.position.x??0,entered?(mobile?.85:1.95):.5,target?.position.z??0);
+  this.goal.set(target?.position.x??0,entered?(archive?1.7:mobile?1.35:1.5):.5,target?.position.z??0);
   const next=new THREE.Vector3(Math.sin(this.yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(this.yaw)*Math.cos(pitch)).multiplyScalar(dist).add(this.goal);
-  if(entered&&!mobile){
-   const shift=dist*.18;
-   this.goal.x+=shift*Math.cos(this.yaw);
-   next.x+=shift*Math.cos(this.yaw);
-   this.goal.z-=shift*Math.sin(this.yaw);
-   next.z-=shift*Math.sin(this.yaw);
-  }
   const lerp=this.first||this.reduced?1:.087;
   this.first=false;
   this.camera.position.lerp(next,lerp);
@@ -410,19 +451,50 @@ export class HqScene{
   this.camera.lookAt(this.look);
   this.camera.updateMatrixWorld();
 
+  this.placePins(entered);
+
+  for(const [id,group] of this.groups)group.visible=!entered||id===this.room||id!=='archive';
+  this.renderer.render(this.scene,this.camera);
+ }
+
+ private placePins(entered:boolean){
+  const width=this.labels.clientWidth||this.canvas.clientWidth;
+  const height=this.labels.clientHeight||this.canvas.clientHeight;
+  const placed:{pin:HTMLButtonElement;x:number;y:number;w:number;h:number}[]=[];
   this.pins.forEach(pin=>{
    const id=pin.dataset.room as HqSceneRoom;
    const group=this.groups.get(id);
    if(!group)return;
    const pos=group.position.clone();
-   pos.y=id==='ceo'?4.9:id==='archive'?1.7:3.45;
+   pos.y=id==='ceo'?6.15:id==='archive'?4.55:4.15;
    pos.project(this.camera);
    pin.hidden=entered||pos.z>1||pos.z<0;
-   pin.style.left=`${(pos.x+1)*50}%`;
-   pin.style.top=`${(1-pos.y)*50}%`;
+   if(pin.hidden)return;
+   const w=pin.offsetWidth||88;
+   const h=pin.offsetHeight||32;
+   let x=((pos.x+1)/2)*width;
+   let y=((1-pos.y)/2)*height-10;
+   x=THREE.MathUtils.clamp(x,w/2+6,width-w/2-6);
+   y=THREE.MathUtils.clamp(y,h+8,height-8);
+   placed.push({pin,x,y,w,h});
   });
-
-  for(const group of this.groups.values())group.visible=true;
-  this.renderer.render(this.scene,this.camera);
+  for(let pass=0;pass<8;pass++){
+   for(let i=0;i<placed.length;i++){
+    for(let j=i+1;j<placed.length;j++){
+     const a=placed[i],b=placed[j];
+     const overlapX=(a.w+b.w)/2+8-Math.abs(a.x-b.x);
+     const overlapY=(a.h+b.h)/2+8-Math.abs(a.y-b.y);
+     if(overlapX>0&&overlapY>0){
+      const dir=a.y<=b.y?-1:1;
+      a.y=THREE.MathUtils.clamp(a.y+dir*overlapY/2,a.h+8,height-8);
+      b.y=THREE.MathUtils.clamp(b.y-dir*overlapY/2,b.h+8,height-8);
+     }
+    }
+   }
+  }
+  for(const item of placed){
+   item.pin.style.left=`${item.x}px`;
+   item.pin.style.top=`${item.y}px`;
+  }
  }
 }

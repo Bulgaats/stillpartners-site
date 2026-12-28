@@ -1,6 +1,6 @@
 import {describe,it,expect} from 'vitest';
 import {runLevel3Cycle} from './hq-cycle';
-import {syntheticEvidence,syntheticFixtureIsSafe,syntheticFixtureText} from './hq-synthetic';
+import {syntheticEvidence,syntheticFixtureIsSafe,syntheticFixtureText,syntheticHqSummary} from './hq-synthetic';
 import {assertHqCloudCallAllowed,emptyHqCostUsage,hqAiMode,hqCostCaps,recordHqCloudCall} from './hq-cost';
 import {hqApiAuthStatus} from './hq-auth';
 import {assertHqCannotExecute,requireOwnerApproval} from './hq-rules';
@@ -27,6 +27,16 @@ describe('HQ Level 3 merge gates',()=>{
   expect(cycle.audit.boundaryBreaches).toBe(0);
   expect(()=>requireOwnerApproval('payment',null)).toThrow(/Owner approval required/);
   expect(()=>assertHqCannotExecute('delete',null)).toThrow(/Owner approval required/);
+ });
+
+ it('keeps synthetic room badges equal to the listed task cards',()=>{
+  const cycle=runLevel3Cycle(syntheticEvidence(),'2026-12-28T00:00:00.000Z');
+  const summary=syntheticHqSummary(cycle,'2026-12-28');
+  for(const id of ['ceo','hr','ops','finance','sales','archive','audit'] as const){
+   expect(summary.rooms[id].count).toBe(summary.rooms[id].records.length);
+   expect(summary.rooms[id].records.length).toBeGreaterThan(0);
+   expect(summary.rooms[id].summary).not.toMatch(/ачаалагдаагүй/);
+  }
  });
 
  it('keeps synthetic fixtures free of real client or worker names and enforces auth status codes',()=>{

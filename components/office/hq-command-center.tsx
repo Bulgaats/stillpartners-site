@@ -2,8 +2,9 @@
 import {useCallback,useEffect,useMemo,useRef,useState} from 'react';
 import Link from 'next/link';
 import {formatPerth,type HqRoomId,type HqSummary} from '@/lib/office/hq-types';
-import {HQ_ARCHIVE_FOLDERS,agentsFor} from '@/lib/office/hq-org';
+import {agentsFor} from '@/lib/office/hq-org';
 import type {HqBoard,HqCommandTarget,HqCommandUrgency} from '@/lib/office/hq-board';
+import {syntheticHqSummary} from '@/lib/office/hq-synthetic';
 import {HqScene} from './hq-scene';
 
 type OfficeState={summary:HqSummary;board:HqBoard;storage:string;note?:string};
@@ -63,8 +64,15 @@ export function HqCommandCenter({initial}:{initial:HqSummary}){
   if(next.summary)setSummary(next.summary);
   if(next.board){
    setBoard(next.board);
+   setSynthetic(Boolean(next.board.synthetic));
+   const view=next.board.synthetic?syntheticHqSummary(next.board.cycle,next.summary?.today??summaryRef.current.today):next.summary;
+   if(view){
+    setSummary(view);
+    sceneRef.current?.setSummary(view);
+   }
    sceneRef.current?.setCycle(next.board.cycle);
-   if(next.summary)sceneRef.current?.setSummary(next.summary);
+  }else if(next.summary){
+   setSummary(next.summary);
   }
  },[]);
 
@@ -157,7 +165,7 @@ export function HqCommandCenter({initial}:{initial:HqSummary}){
     <small>3D HQ　/　PERTH</small>
    </div>
    <div className="hq-nav">
-    {synthetic&&<span className="hq-test-pill">Туршилтын өгөгдөл</span>}
+    {(synthetic||board?.synthetic)&&<span className="hq-test-pill">Туршилтын өгөгдөл</span>}
     <button type="button" onClick={showAll}>Бүх ажил</button>
    </div>
   </header>
@@ -172,7 +180,7 @@ export function HqCommandCenter({initial}:{initial:HqSummary}){
   <footer className="hq-foot">
    <div>
     <small>ЭХ МЭДЭЭ　{summary.today.replaceAll('-','.')}</small>
-    <small>{synthetic?'Туршилтын горим · бодит бүртгэл биш':'Шууд бүртгэл · зөвхөн уншина'}</small>
+    <small>{(synthetic||board?.synthetic)?'Туршилтын өгөгдөл · бодит бүртгэл биш':'Шууд бүртгэл · зөвхөн уншина'}</small>
    </div>
    <nav className="hq-nav">
     <button type="button" onClick={goHome}>Төв</button>
@@ -187,6 +195,15 @@ export function HqCommandCenter({initial}:{initial:HqSummary}){
    <small>STILL PARTNERS　/　HQ</small>
    <h2>{panel==='all'?'Бүх ажил':active?.label}</h2>
    {error&&<p className="hq-error" role="alert">{error}</p>}
+   {room==='ceo'&&active&&<>
+    <small>НЭЭЛТТЭЙ {active.records.length}　/　НИЙТ {active.records.length}</small>
+    {active.records.length?active.records.map(item=><article className="hq-task" key={item.id}>
+     <strong>{item.title}</strong>
+     <p>{item.detail}</p>
+     <small>{item.id} · {formatPerth(item.at)}</small>
+     {item.href&&<Link href={item.href}>Нээх</Link>}
+    </article>):<p className="hq-empty">Энэ өрөөнд харуулах нээлттэй бүртгэл алга.</p>}
+   </>}
    {showBusiness&&<>
     <h3>Шийдвэр хэрэгтэй</h3>
     {pending.length?pending.map(item=><article className="hq-record" key={item.id}>
@@ -220,16 +237,17 @@ export function HqCommandCenter({initial}:{initial:HqSummary}){
     {submitted&&<p className="hq-calm">CEO хүлээж авлаа · бэлэн болмогц мэдэгдэнэ</p>}
    </>}
    {room&&room!=='ceo'&&active&&<>
-    <p className="hq-summary">{active.summary}</p>
-    <div className="hq-metrics">{active.metrics.map(m=><article key={m.label}><small>{m.label}</small><strong>{m.value}</strong></article>)}</div>
-    {roomAgents.length>0&&roomAgents.map(agent=><article className="hq-record" key={agent.id}><strong>{agent.name}</strong><p>{agent.duty}</p></article>)}
-    {room==='archive'&&HQ_ARCHIVE_FOLDERS.map(folder=><article className="hq-record" key={folder}><strong>{folder}/</strong><p>Шүүгээний хавтас</p></article>)}
-    {active.links.map(link=><Link key={link.href+link.label} href={link.href}>{link.label}</Link>)}
-    {active.records.slice(0,8).map(item=><article className="hq-record" key={item.id}>
+    <p className="hq-summary">{active.records.length?active.summary:'Энэ өрөөнд харуулах нээлттэй бүртгэл алга.'}</p>
+    {active.metrics.length>0&&<div className="hq-metrics">{active.metrics.map(m=><article key={m.label}><small>{m.label}</small><strong>{m.value}</strong></article>)}</div>}
+    <small>НЭЭЛТТЭЙ {active.records.length}　/　НИЙТ {active.records.length}</small>
+    {active.records.length?active.records.map(item=><article className="hq-task" key={item.id}>
      <strong>{item.title}</strong>
      <p>{item.detail}</p>
-     <small>{formatPerth(item.at)}</small>
-    </article>)}
+     <small>{item.id} · {formatPerth(item.at)}</small>
+     {item.href&&<Link href={item.href}>Нээх</Link>}
+    </article>):<p className="hq-empty">Энэ өрөөнд харуулах нээлттэй бүртгэл алга.</p>}
+    {roomAgents.length>0&&roomAgents.map(agent=><article className="hq-record" key={agent.id}><strong>{agent.name}</strong><p>{agent.duty}</p></article>)}
+    {active.links.map(link=><Link key={link.href+link.label} href={link.href}>{link.label}</Link>)}
     {room==='audit'&&<>
      <button type="button" className="hq-system-link" onClick={()=>setSystemOpen(v=>!v)}>Системийн төлөв</button>
      {systemOpen&&<div className="hq-system">

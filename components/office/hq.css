@@ -28,6 +28,9 @@
 .hq-main{background:#77f6e6!important;color:#032332!important;font-weight:650;text-align:center!important}
 .hq-main:hover{background:#9affee!important}
 .hq-record{padding:12px 0;border-top:1px solid #294655;overflow-wrap:anywhere}
+.hq-task{display:block;width:100%;margin:9px 0;padding:12px 14px;border:1px solid #365267;border-radius:10px;background:#0b2135;text-align:left}
+.hq-task p{margin:6px 0}
+.hq-task a{display:inline;width:auto;margin:0;padding:0;border:0;background:none;color:#72f4eb}
 .hq-record p{margin:6px 0}
 .hq-status{display:inline-block;margin-top:6px;border:1px solid #ffb666;color:#ffb666;border-radius:999px;padding:3px 8px;font-size:12px}
 .hq-metrics{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0}
@@ -49,13 +52,18 @@
 @media (max-width:720px){
  .hq-top{top:14px}
  .hq-foot{bottom:14px;flex-wrap:wrap;justify-content:center}
- .hq-brand{font-size:14px}
+ .hq-brand{font-size:13px;white-space:nowrap}
+ .hq-top{gap:8px}
+ .hq-test-pill{padding:3px 8px;font-size:11px}
  .hq small,.hq-kicker{letter-spacing:0}
  .hq button{font-size:14px;padding:10px}
  .hq-pin{font-size:12px;padding:7px 6px}
  .hq-pin i{margin-left:4px}
  .hq-tip{display:none}
- .hq-panel{top:45%;right:2%;left:2%;bottom:1%;width:auto}
- .hq.panel-open .hq-stage{right:0;bottom:55%}
- .hq.panel-open .hq-foot{display:none}
+ .hq-stage{top:68px;bottom:118px}
+ .hq-labels{top:0}
+ .hq-panel{top:54%;right:2%;left:2%;bottom:1%;width:auto}
+ .hq.panel-open .hq-stage{top:68px;right:0;bottom:calc(46% + 62px)}
+ .hq.panel-open .hq-foot{display:flex;bottom:calc(46% + 8px);left:3%;right:3%}
+ .hq.panel-open .hq-foot>div,.hq.panel-open .hq-tip{display:none}
 }

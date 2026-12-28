@@ -253,6 +253,13 @@ export async function loadHqSummary():Promise<HqSummary>{
  ].slice(0,RECENT);
 
  const archiveRecords:HqRecord[]=[
+  ...['Company','HR','Operations','Finance'].map(folder=>({
+   id:`folder-${folder}`,
+   title:`${folder}/`,
+   detail:'Шүүгээний хавтас',
+   at:generatedAt,
+   href:'/office'
+  })),
   ...documentFiles.slice(0,5).map(row=>({
    id:text(row.id),
    title:text(row.filename,'Файл'),
@@ -414,6 +421,12 @@ export async function loadHqSummary():Promise<HqSummary>{
    notes:['Хараат бус аудит албадын үр дүнг шалгаж эзэмшигчид тайлагнана.']
   })
  };
+
+ for(const room of Object.values(rooms)){
+  room.count=room.records.length;
+  room.warn=room.records.length>0;
+  if(!room.records.length)room.summary=room.summary||'Энэ өрөөнд харуулах нээлттэй бүртгэл алга.';
+ }
 
  return {generatedAt,today,source:'live',rooms,handoffs:HQ_HANDOFFS,unavailable};
 }
