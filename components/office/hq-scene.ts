@@ -107,12 +107,13 @@ export class HqScene{
   this.canvas.width=Math.max(1,Math.floor(w*dpr));
   this.canvas.height=Math.max(1,Math.floor(h*dpr));
   this.ctx.setTransform(dpr,0,0,dpr,0,0);
+  if(!this.state.room&&!this.state.overview)this.reset();
  }
 
  reset(){
-  const mobile=this.canvas.clientWidth<760;
-  this.state={yaw:0.42,pitch:mobile?1.08:0.92,zoom:1,room:null,overview:false};
-  this.target={yaw:0.42,pitch:mobile?1.08:0.92,zoom:1,lookX:0,lookY:0.4,lookZ:mobile?0:2.2,dist:mobile?70:62};
+  const compact=this.canvas.clientWidth<760||this.canvas.clientHeight<420;
+  this.state={yaw:0.42,pitch:compact?1.08:0.92,zoom:1,room:null,overview:false};
+  this.target={yaw:0.42,pitch:compact?1.08:0.92,zoom:1,lookX:0,lookY:0.4,lookZ:compact?0:2.2,dist:compact?(this.canvas.clientHeight<320?50:58):62};
   this.syncLabels();
  }
 
