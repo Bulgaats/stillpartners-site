@@ -298,6 +298,19 @@ export async function loadHqSummary():Promise<HqSummary>{
  ].slice(0,RECENT);
 
  const rooms:HqSummary['rooms']={
+  owner:room({
+   id:'owner',label:'Owner View · Executive Desk',short:'Эзэмшигч',count:boardApprovalsHint(reviewTotal),warn:reviewTotal>0,
+   summary:'Эзэмшигч Enkhbulgan / Булгаа AI CEO-гийн дээр сууна. Зорилго өгч, шийдвэр батална.',
+   metrics:[
+    {label:'Хянах ажил',value:formatHqNumber(reviewTotal)},
+    {label:'CEO',value:'AI CEO'},
+    {label:'Баталгаа',value:'Pay / send / delete'},
+    {label:'Шинэчилсэн',value:formatPerth(generatedAt)}
+   ],
+   records:ceoRecords,
+   links:[{href:'/office',label:'Office нээх'},{href:'/office/connections',label:'Холболт'}],
+   notes:['Owner View is the executive desk. The AI CEO reports here.']
+  }),
   ceo:room({
    id:'ceo',label:'CEO · Захирал',short:'Захирал',count:reviewTotal,warn:reviewTotal>0,
    summary:'Эзэмшигч Булгаа AI CEO-гийн дээр сууна. CEO албадад ажил хуваарилна. HQ төлбөр, имэйл, устгал хийхгүй.',
@@ -406,6 +419,7 @@ export async function loadHqSummary():Promise<HqSummary>{
 }
 
 const HQ_LOOKAHEAD_LABEL='30 хоногт дуусах эсвэл pending';
+function boardApprovalsHint(count:number){return count;}
 
 export function hqLoadFailure(today=getPerthIsoDate()){
  return emptyHqSummary(today);

@@ -1,5 +1,7 @@
 import type {HqApproval,HqProtectedAction} from './hq-rules';
 import type {HqDepartmentId} from './hq-org';
+import type {HqLevel3Cycle} from './hq-cycle';
+import type {HqAiMode,HqCostCaps,HqCostUsage} from './hq-cost';
 
 export type HqAiStatus='ready_cloud'|'waiting_mac'|'needs_configuration'|'direct_collect_only';
 
@@ -10,7 +12,14 @@ export type HqCapability={
  status:HqAiStatus;
  missing:string[];
  note:string;
+ aiMode:HqAiMode;
+ caps:HqCostCaps;
+ usage:HqCostUsage;
 };
+
+export type HqCommandTarget='all'|'finance'|'ops'|'hr'|'sales';
+export type HqCommandUrgency='normal'|'urgent';
+export type HqCommandTracker='waiting'|'delegated'|'working'|'audited'|'awaiting_owner';
 
 export type HqObjective={
  id:string;
@@ -18,6 +27,9 @@ export type HqObjective={
  createdAt:string;
  status:'collected'|'queued'|'planned'|'needs_configuration'|'error';
  assistantTaskId:string|null;
+ urgency?:HqCommandUrgency;
+ department?:HqCommandTarget;
+ tracker?:HqCommandTracker;
 };
 
 export type HqPlan={
@@ -71,10 +83,12 @@ export type HqBoard={
  handoffs:HqHandoffRecord[];
  decisions:HqDecision[];
  approvals:HqApproval[];
+ cycle:HqLevel3Cycle|null;
+ synthetic:boolean;
 };
 
 export function emptyHqBoard(capability:HqCapability,now=new Date().toISOString()):HqBoard{
- return {version:1,updatedAt:now,capability,objectives:[],plans:[],tasks:[],handoffs:[],decisions:[],approvals:[]};
+ return {version:1,updatedAt:now,capability,objectives:[],plans:[],tasks:[],handoffs:[],decisions:[],approvals:[],cycle:null,synthetic:false};
 }
 
 export function pendingApprovals(board:HqBoard){

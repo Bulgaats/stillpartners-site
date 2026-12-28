@@ -9,7 +9,7 @@ import {
 } from './hq-rules';
 import {decideApproval,emptyHqBoard,requestApproval} from './hq-board';
 
-const capability={cloudAi:false,macAssistant:false,hostedMail:false,status:'needs_configuration' as const,missing:['OFFICE_CLOUD_ENABLED'],note:'AI not configured'};
+const capability={cloudAi:false,macAssistant:false,hostedMail:false,status:'needs_configuration' as const,missing:['OFFICE_CLOUD_ENABLED'],note:'AI not configured',aiMode:'off_cost_protected' as const,caps:{enabled:false,dailyRequests:8,dailyMaxTokens:20000,dailyMaxUsd:1},usage:{day:'2026-12-27',requests:0,tokens:0,usd:0}};
 
 describe('HQ office rules and approval gates',()=>{
  it('keeps archive as a filing cabinet and departments as agent teams',()=>{

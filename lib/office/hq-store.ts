@@ -19,7 +19,10 @@ export async function loadHqBoard():Promise<{board:HqBoard;storage:'stored'|'emp
  if(error||!data)return {board:emptyHqBoard(capability),storage:'empty'};
  try{
   const parsed=JSON.parse(await data.text()) as HqBoard;
-  if(parsed?.version===1&&Array.isArray(parsed.objectives))return {board:{...parsed,capability},storage:'stored'};
+  if(parsed?.version===1&&Array.isArray(parsed.objectives)){
+   const empty=emptyHqBoard(capability);
+   return {board:{...empty,...parsed,capability,cycle:parsed.cycle??null,synthetic:Boolean(parsed.synthetic),approvals:parsed.approvals??[],handoffs:parsed.handoffs??[],plans:parsed.plans??[],tasks:parsed.tasks??[],decisions:parsed.decisions??[]},storage:'stored'};
+  }
  }catch{/* fall through */}
  return {board:emptyHqBoard(capability),storage:'empty'};
 }

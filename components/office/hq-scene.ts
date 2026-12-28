@@ -1,4 +1,5 @@
 import {HQ_ROOM_ORDER,type HqRoomId,type HqSummary} from '@/lib/office/hq-types';
+import {cycleBeams,type HqLevel3Cycle} from '@/lib/office/hq-cycle';
 
 export type HqSceneState={
  yaw:number;
@@ -18,6 +19,7 @@ type Pod={
 };
 
 const COLORS:Record<HqRoomId,string>={
+ owner:'#f7e7b0',
  ceo:'#f0c14b',
  hr:'#5ee0c5',
  ops:'#4cc3ff',
@@ -30,7 +32,10 @@ const COLORS:Record<HqRoomId,string>={
 const RING:HqRoomId[]=['hr','ops','finance','sales','audit'];
 
 function pods():Pod[]{
- const list:Pod[]=[{id:'ceo',x:0,y:0,z:0,color:COLORS.ceo,gold:true}];
+ const list:Pod[]=[
+  {id:'owner',x:0,y:0,z:-8.6,color:COLORS.owner,gold:true},
+  {id:'ceo',x:0,y:0,z:0,color:COLORS.ceo,gold:true}
+ ];
  RING.forEach((id,i)=>{
   const a=-Math.PI/2+i*(Math.PI*2/RING.length);
   list.push({id,x:Math.cos(a)*13.2,y:0,z:Math.sin(a)*11.4,color:COLORS[id],gold:false});
@@ -41,7 +46,7 @@ function pods():Pod[]{
 
 function clamp(n:number,a:number,b:number){return Math.max(a,Math.min(b,n));}
 function mobileShort(id:HqRoomId){
- return ({ceo:'Захирал',hr:'HR',ops:'Ops',finance:'Санхүү',sales:'Борлуулалт',archive:'Архив',audit:'Аудит'} as Record<HqRoomId,string>)[id];
+ return ({owner:'Эзэмшигч',ceo:'Захирал',hr:'HR',ops:'Ops',finance:'Санхүү',sales:'Борлуулалт',archive:'Архив',audit:'Аудит'} as Record<HqRoomId,string>)[id];
 }
 
 export class HqScene{
@@ -52,6 +57,7 @@ export class HqScene{
  private target={yaw:0.42,pitch:0.92,zoom:1,lookX:0,lookY:0.4,lookZ:0,dist:58};
  private cam={x:0,y:40,z:42,lookX:0,lookY:0.4,lookZ:0};
  private summary:HqSummary|null=null;
+ private cycle:HqLevel3Cycle|null=null;
  private raf=0;
  private running=false;
  private pointer:{id:number;x:number;y:number;yaw:number;pitch:number}|null=null;
@@ -74,6 +80,7 @@ export class HqScene{
  }
 
  setSummary(summary:HqSummary){this.summary=summary;this.syncLabels();}
+ setCycle(cycle:HqLevel3Cycle|null){this.cycle=cycle;}
 
  getState(){return this.state;}
 
@@ -105,7 +112,7 @@ export class HqScene{
  reset(){
   const mobile=this.canvas.clientWidth<760;
   this.state={yaw:0.42,pitch:mobile?1.08:0.92,zoom:1,room:null,overview:false};
-  this.target={yaw:0.42,pitch:mobile?1.08:0.92,zoom:1,lookX:0,lookY:0.4,lookZ:0,dist:mobile?70:58};
+  this.target={yaw:0.42,pitch:mobile?1.08:0.92,zoom:1,lookX:0,lookY:0.4,lookZ:mobile?0:2.2,dist:mobile?70:62};
   this.syncLabels();
  }
 
@@ -129,7 +136,7 @@ export class HqScene{
   this.target.lookX=pod.x;
   this.target.lookY=1.35;
   this.target.lookZ=pod.z;
-  this.target.dist=id==='ceo'?11.5:10.2;
+  this.target.dist=id==='ceo'||id==='owner'?11.5:10.2;
   this.target.pitch=0.38;
   this.target.yaw=Math.atan2(pod.x,pod.z+0.001);
   this.syncLabels();
@@ -229,6 +236,7 @@ export class HqScene{
   this.drawRing(8.4,'#163a5c');
   this.drawSpokes();
   this.drawHandoffs(time);
+  this.drawCycleBeams(time);
   const ordered=[...this.pods].sort((a,b)=>(this.project(b.x,0,b.z)?.z??0)-(this.project(a.x,0,a.z)?.z??0));
   for(const pod of ordered)this.drawPod(pod,time);
  }
@@ -257,9 +265,31 @@ export class HqScene{
   ctx.stroke();
  }
 
+ private drawCycleBeams(time:number){
+  const beams=cycleBeams(this.cycle);
+  for(const [i,beam] of beams.entries()){
+   const from=this.pods.find(p=>p.id===beam.from),to=this.pods.find(p=>p.id===beam.to);
+   if(!from||!to)continue;
+   const a=this.project(from.x,0.35,from.z),b=this.project(to.x,0.35,to.z);
+   if(!a||!b)continue;
+   const color=beam.round==='audit'?'#f0a35e':beam.round==='round2'?'#62d48a':'#7ec8ff';
+   this.ctx.strokeStyle=color+'cc';
+   this.ctx.lineWidth=2.2;
+   this.ctx.beginPath();
+   this.ctx.moveTo(a.x,a.y);
+   this.ctx.lineTo(b.x,b.y);
+   this.ctx.stroke();
+   const u=this.reduced?0.5:((time*0.42+i*0.11)%1);
+   this.ctx.fillStyle='#ffffff';
+   this.ctx.beginPath();
+   this.ctx.arc(a.x+(b.x-a.x)*u,a.y+(b.y-a.y)*u,3.4,0,Math.PI*2);
+   this.ctx.fill();
+  }
+ }
+
  private drawSpokes(){
-  const ceo=this.pods[0];
-  for(const pod of this.pods.slice(1)){
+  const ceo=this.pods.find(p=>p.id==='ceo')!;
+  for(const pod of this.pods.filter(p=>p.id!=='ceo')){
    const a=this.project(ceo.x,0.05,ceo.z),b=this.project(pod.x,0.05,pod.z);
    if(!a||!b)continue;
    this.ctx.strokeStyle='rgba(90,170,220,0.28)';
@@ -323,7 +353,13 @@ export class HqScene{
    this.drawDesk(pod,base,r);
    this.drawRobot(pod,base,r,time);
   }
-  if(pod.gold)this.drawOwner(base,r,time);
+  if(pod.id==='owner')this.drawOwner(base,r,time);
+  if(this.cycle&&pod.id!=='archive'){
+   ctx.fillStyle=this.cycle.phase==='approval'?'#f0c14b':'#62d48a';
+   ctx.beginPath();
+   ctx.arc(base.x+r*0.7,base.y-r*0.7,4,0,Math.PI*2);
+   ctx.fill();
+  }
   ctx.restore();
  }
 
@@ -353,7 +389,7 @@ export class HqScene{
  }
 
  private drawTeam(pod:Pod,base:{x:number;y:number},r:number,time:number){
-  const roles=pod.gold?['CEO']:pod.id==='audit'?['Lead','Collect','Verify']:['Lead','Collect','Prepare','Verify'];
+  const roles=pod.id==='owner'?['Owner']:pod.id==='ceo'?['CEO']:pod.id==='audit'?['Lead','Collect','Verify']:['Lead','Collect','Prepare','Verify'];
   roles.forEach((role,i)=>{
    const x=base.x+(i-(roles.length-1)/2)*r*0.42;
    this.drawDesk(pod,{x,y:base.y},r*0.72);

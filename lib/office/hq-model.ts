@@ -1,6 +1,7 @@
 import 'server-only';
 import {z} from 'zod';
 import {cloudConfig} from './cloud/config';
+import {assertHqCloudCallAllowed,type HqCostUsage} from './hq-cost';
 import type {HqSummary} from './hq-types';
 import {HQ_BUSINESS_RULES} from './hq-rules';
 import type {HqDepartmentId} from './hq-org';
@@ -26,9 +27,10 @@ const deptSchema=z.object({
 export type HqCeoModelResult=z.infer<typeof ceoSchema>;
 export type HqDeptModelResult=z.infer<typeof deptSchema>;
 
-async function runModel(instructions:string,payload:unknown,schema:Record<string,unknown>,name:string){
+async function runModel(instructions:string,payload:unknown,schema:Record<string,unknown>,name:string,usage:HqCostUsage){
  const config=cloudConfig();
  if(!config.enabled)throw new Error('Cloud AI is not activated');
+ assertHqCloudCallAllowed(usage);
  const key=process.env.OPENAI_API_KEY;
  if(!key)throw new Error('Cloud AI key is not configured');
  const response=await fetch('https://api.openai.com/v1/responses',{
@@ -88,22 +90,24 @@ function evidencePack(summary:HqSummary){
  };
 }
 
-export async function runCeoModel(objective:string,summary:HqSummary){
+export async function runCeoModel(objective:string,summary:HqSummary,usage:HqCostUsage){
  const raw=await runModel(
   'You are the Still Partners AI CEO. The owner sits above you. Plan from the supplied live Office evidence and business rules only. Do not invent balances, payments, emails or completed work. Do not pay, send messages or delete. Delegate to HR, Operations, Finance, Sales/BD and Independent Audit. Archive is a filing cabinet, not a department. Return JSON only.',
   {objective,evidence:evidencePack(summary)},
   ceoJsonSchema,
-  'hq_ceo_plan'
+  'hq_ceo_plan',
+  usage
  );
  return {result:ceoSchema.parse(raw),model:cloudConfig().model};
 }
 
-export async function runDepartmentModel(department:HqDepartmentId,objective:string,summary:HqSummary){
+export async function runDepartmentModel(department:HqDepartmentId,objective:string,summary:HqSummary,usage:HqCostUsage){
  const raw=await runModel(
   `You are the Still Partners ${department} department team: collector, preparer and independent verifier. Use only supplied live evidence. Collect, prepare, then independently verify. Hand verified work to the next department. Do not pay, send or delete. Archive is filing only. Return JSON only.`,
   {department,objective,evidence:evidencePack(summary)},
   deptJsonSchema,
-  'hq_department_cycle'
+  'hq_department_cycle',
+  usage
  );
  return {result:deptSchema.parse(raw),model:cloudConfig().model};
 }

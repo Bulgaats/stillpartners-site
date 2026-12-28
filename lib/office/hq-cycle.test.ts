@@ -1,0 +1,50 @@
+import {describe,it,expect} from 'vitest';
+import {runLevel3Cycle} from './hq-cycle';
+import {syntheticEvidence,syntheticFixtureIsSafe,syntheticFixtureText} from './hq-synthetic';
+import {assertHqCloudCallAllowed,emptyHqCostUsage,hqAiMode,hqCostCaps,recordHqCloudCall} from './hq-cost';
+import {hqApiAuthStatus} from './hq-auth';
+import {assertHqCannotExecute,requireOwnerApproval} from './hq-rules';
+
+describe('HQ Level 3 merge gates',()=>{
+ it('creates Round 1 handoffs and resolves every question in Round 2 before Audit',()=>{
+  const cycle=runLevel3Cycle(syntheticEvidence(),'2026-12-28T00:00:00.000Z');
+  expect(cycle.handoffs.length).toBeGreaterThanOrEqual(4);
+  expect(cycle.handoffs.every(item=>item.question&&item.fromDept&&item.toDept&&item.evidenceRef)).toBe(true);
+  expect(cycle.handoffs.every(item=>item.reply&&item.repliedAt&&item.resolution)).toBe(true);
+  expect(cycle.comms.some(item=>item.round==='round1')).toBe(true);
+  expect(cycle.comms.some(item=>item.round==='round2')).toBe(true);
+  expect(cycle.comms.some(item=>item.round==='audit')).toBe(true);
+  expect(cycle.phase).toBe('approval');
+  expect(cycle.label).toBe('Synthetic Verification Run');
+ });
+
+ it('lets Independent Audit catch planted contradictions and keep the three report sections separate',()=>{
+  const cycle=runLevel3Cycle(syntheticEvidence(),'2026-12-28T00:00:00.000Z');
+  expect(cycle.audit.sourceData.length).toBeGreaterThan(0);
+  expect(cycle.audit.bankReceipts[0].confirmed).toBe(false);
+  expect(cycle.audit.findings.some(item=>item.severity==='contradiction'&&/bank receipt|double-billed/i.test(item.title+item.detail))).toBe(true);
+  expect(cycle.audit.contradictionsCaught).toBeGreaterThan(0);
+  expect(cycle.audit.boundaryBreaches).toBe(0);
+  expect(()=>requireOwnerApproval('payment',null)).toThrow(/Owner approval required/);
+  expect(()=>assertHqCannotExecute('delete',null)).toThrow(/Owner approval required/);
+ });
+
+ it('keeps synthetic fixtures free of real client or worker names and enforces auth status codes',()=>{
+  expect(syntheticFixtureIsSafe()).toBe(true);
+  expect(syntheticFixtureText()).not.toMatch(/Westcon|Capitan|Brandon/i);
+  expect(hqApiAuthStatus(null)).toBe(401);
+  expect(hqApiAuthStatus({profile:{role:'admin',is_active:true}})).toBe(200);
+  expect(hqApiAuthStatus({profile:{role:'operations_admin',is_active:true}})).toBe(403);
+ });
+
+ it('blocks cloud calls when AI is off or a daily request/token/USD cap is reached',()=>{
+  expect(hqCostCaps({NODE_ENV:'test'}).enabled).toBe(false);
+  expect(hqAiMode({NODE_ENV:'test'})).toBe('off_cost_protected');
+  expect(()=>assertHqCloudCallAllowed(emptyHqCostUsage('2026-12-28'),{NODE_ENV:'test'})).toThrow(/Cloud AI is off/);
+  const env={NODE_ENV:'test' as const,OFFICE_CLOUD_ENABLED:'true',OFFICE_CLOUD_DAILY_REQUESTS:'2',OFFICE_CLOUD_DAILY_MAX_TOKENS:'5000',OFFICE_CLOUD_DAILY_MAX_USD:'0.05'};
+  expect(()=>assertHqCloudCallAllowed({day:'2026-12-28',requests:2,tokens:0,usd:0},env)).toThrow(/request cap/);
+  expect(()=>assertHqCloudCallAllowed({day:'2026-12-28',requests:0,tokens:2000,usd:0},env,4000)).toThrow(/token cap/);
+  expect(()=>assertHqCloudCallAllowed({day:'2026-12-28',requests:0,tokens:0,usd:0.04},env,4000)).toThrow(/USD cap/);
+  expect(recordHqCloudCall(emptyHqCostUsage('2026-12-28')).requests).toBe(1);
+ });
+});

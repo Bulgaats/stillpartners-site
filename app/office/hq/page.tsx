@@ -1,11 +1,18 @@
-import type {Metadata} from 'next';
+import type {Metadata,Viewport} from 'next';
 import {redirect} from 'next/navigation';
 import {getSessionProfile} from '@/lib/auth/session';
 import {loadHqSummary,hqLoadFailure} from '@/lib/office/hq-summary';
 import {HqCommandCenter} from '@/components/office/hq-command-center';
 import '@/components/office/hq.css';
 
-export const metadata:Metadata={title:'Digital Office · Still Partners',robots:{index:false,follow:false}};
+export const metadata:Metadata={
+ title:'Still Partners HQ',
+ robots:{index:false,follow:false},
+ manifest:'/office-hq.webmanifest',
+ appleWebApp:{capable:true,title:'Still Partners HQ',statusBarStyle:'black-translucent'},
+ applicationName:'Still Partners HQ'
+};
+export const viewport:Viewport={themeColor:'#040b14',width:'device-width',initialScale:1,maximumScale:1,viewportFit:'cover'};
 export const dynamic='force-dynamic';
 export const maxDuration=60;
 

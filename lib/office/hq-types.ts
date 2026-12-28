@@ -3,7 +3,7 @@ import {BILLING_HOURS_PER_TONNE} from './tonnage';
 export const HQ_TIMEZONE='Australia/Perth';
 export const HQ_EXPIRY_DAYS=30;
 
-export type HqRoomId='ceo'|'hr'|'ops'|'finance'|'sales'|'archive'|'audit';
+export type HqRoomId='owner'|'ceo'|'hr'|'ops'|'finance'|'sales'|'archive'|'audit';
 
 export type HqMetric={label:string;value:string;hint?:string};
 
@@ -41,7 +41,7 @@ export type HqSummary={
  unavailable:string[];
 };
 
-export const HQ_ROOM_ORDER:HqRoomId[]=['ceo','hr','ops','finance','sales','archive','audit'];
+export const HQ_ROOM_ORDER:HqRoomId[]=['owner','ceo','hr','ops','finance','sales','archive','audit'];
 
 export const HQ_HANDOFFS:HqHandoff[]=[
  {from:'ops',to:'finance',label:'Цаг → нэхэмжлэх'},
@@ -146,6 +146,7 @@ export function emptyHqSummary(today:string,generatedAt=new Date().toISOString()
   generatedAt,today,source:'live',unavailable:['HQ summary'],
   handoffs:HQ_HANDOFFS,
   rooms:{
+   owner:blank('owner','Owner View · Executive Desk','Эзэмшигч',[{href:'/office',label:'Office нээх'}]),
    ceo:blank('ceo','CEO · Захирал','Захирал',[{href:'/office',label:'Office нээх'}]),
    hr:blank('hr','Хүний нөөц (HR)','Хүний нөөц',[{href:'/office',label:'Office нээх'}]),
    ops:blank('ops','Үйл ажиллагаа (Ops)','Үйл ажиллагаа',[{href:'/operations',label:'Үйл ажиллагаа нээх'}]),

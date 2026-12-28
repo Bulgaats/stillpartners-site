@@ -11,7 +11,7 @@ export type HqAgent={
  duty:string;
 };
 
-export const HQ_OWNER={id:'owner',name:'Эзэмшигч · Булгаа',role:'owner' as const,department:'owner' as const,duty:'Sets objectives and approves payments, external messages and deletions.'};
+export const HQ_OWNER={id:'owner',name:'Owner · Enkhbulgan / Булгаа',role:'owner' as const,department:'owner' as const,duty:'Sets objectives and approves payments, external messages and deletions.'};
 
 export const HQ_DEPARTMENTS:HqDepartmentId[]=['hr','ops','finance','sales','audit'];
 
