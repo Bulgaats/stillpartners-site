@@ -44,6 +44,14 @@
 .hq-foot>div{background:#061321d9;border:1px solid #34536a;border-radius:12px;padding:6px 10px}
 .hq-system-link{background:none!important;border:0!important;color:#95bccf!important;padding:0!important;text-decoration:underline;width:auto!important}
 .hq-system{margin-top:8px;padding:10px;border:1px solid #294655;border-radius:12px}
+.hq-tender-brief{display:block;width:100%}
+.hq-tender-back{width:auto!important;margin:0 0 10px!important}
+.hq-tender-card{display:grid;grid-template-columns:52px 1fr;gap:12px;margin:12px 0;padding:14px;border:1px solid #365267;border-radius:12px;background:#0b2135}
+.hq-tender-rank{font-size:32px;line-height:1;font-weight:750;color:#72f4eb}
+.hq-tender-detail{margin-top:8px}
+.hq-tender-line{margin:6px 0;white-space:pre-line;color:#aac2d3}
+.hq-tender-line strong{color:#eef9ff}
+.hq-tender-line a{display:inline;width:auto;margin:0;padding:0;border:0;background:none;color:#72f4eb}
 .hq-error{color:#ffb7a7}
 .hq-fallback{position:absolute;inset:30% 8% auto;background:#061321f7;border:1px solid #34536a;border-radius:16px;padding:18px;z-index:3}
 .hq-fallback-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}

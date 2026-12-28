@@ -5,7 +5,10 @@ import {formatPerth,type HqRoomId,type HqSummary} from '@/lib/office/hq-types';
 import {agentsFor} from '@/lib/office/hq-org';
 import {hqCeoListedItems,taskStatusLabel,type HqBoard,type HqCommandTarget,type HqCommandUrgency} from '@/lib/office/hq-board';
 import {mergeHqPublished} from '@/lib/office/hq-merge';
+import {rankedSalesTenders,unrankedSalesRecords} from '@/lib/office/hq-tenders';
+import {HqDecisionActions} from './hq-decision-actions';
 import {HqScene} from './hq-scene';
+import {HqTenderBrief} from './hq-tender-brief';
 
 type OfficeState={summary:HqSummary;liveSummary?:HqSummary;board:HqBoard;storage:string;note?:string};
 type PanelMode='closed'|'all'|HqRoomId;
@@ -17,15 +20,16 @@ const PRESETS=[
  {label:'Шинэ ажил / тендер шалгах',text:'Шинэ ажил / тендер шалгах',department:'sales' as const}
 ];
 
-export function HqCommandCenter({initial,pairHash=''}:{initial:HqSummary;pairHash?:string}){
+export function HqCommandCenter({initial,pairHash='',harness}:{initial:HqSummary;pairHash?:string;harness?:{summary:HqSummary;board:HqBoard;openSalesBrief?:boolean}}){
  const canvasRef=useRef<HTMLCanvasElement>(null);
  const labelsRef=useRef<HTMLDivElement>(null);
  const sceneRef=useRef<HqScene|null>(null);
  const summaryRef=useRef(initial);
  const [summary,setSummary]=useState(initial);
  summaryRef.current=summary;
- const [board,setBoard]=useState<HqBoard|null>(null);
- const [panel,setPanel]=useState<PanelMode>('closed');
+ const [board,setBoard]=useState<HqBoard|null>(harness?.board??null);
+ const [panel,setPanel]=useState<PanelMode>(harness?.openSalesBrief?'sales':'closed');
+ const [salesBrief,setSalesBrief]=useState(Boolean(harness?.openSalesBrief));
  const [busy,setBusy]=useState(false);
  const [error,setError]=useState('');
  const [fallback,setFallback]=useState(false);
@@ -50,12 +54,14 @@ export function HqCommandCenter({initial,pairHash=''}:{initial:HqSummary;pairHas
  const openRoom=useCallback((id:HqRoomId)=>{
   if(id==='owner')return;
   setPanel(id);
+  setSalesBrief(false);
   sceneRef.current?.enter(id);
   requestAnimationFrame(()=>sceneRef.current?.resize());
  },[]);
 
  const goHome=useCallback(()=>{
   setPanel('closed');
+  setSalesBrief(false);
   sceneRef.current?.reset();
   requestAnimationFrame(()=>sceneRef.current?.resize());
  },[]);
@@ -174,15 +180,26 @@ export function HqCommandCenter({initial,pairHash=''}:{initial:HqSummary;pairHas
   }catch{setPairState('error');}
  },[refresh]);
 
- useEffect(()=>{void refresh();},[refresh]);
+ useEffect(()=>{
+  if(harness){
+   applyOffice({summary:harness.summary,liveSummary:harness.summary,board:harness.board,storage:'harness'});
+   if(harness.openSalesBrief){
+    setPanel('sales');
+    setSalesBrief(true);
+    sceneRef.current?.enter('sales');
+   }
+   return;
+  }
+  void refresh();
+ },[applyOffice,harness,refresh]);
  useEffect(()=>{
   if(!pairNotice)return;
   const timer=window.setTimeout(()=>setPairNotice(false),4000);
   return()=>window.clearTimeout(timer);
  },[pairNotice]);
  useEffect(()=>{
-  const tick=()=>{
-   if(document.visibilityState!=='visible')return;
+   const tick=()=>{
+   if(harness||document.visibilityState!=='visible')return;
    const stale=Date.now()-lastSummaryAt.current>180000;
    void refresh(true,!stale);
   };
@@ -190,7 +207,7 @@ export function HqCommandCenter({initial,pairHash=''}:{initial:HqSummary;pairHas
   const onVis=()=>{if(document.visibilityState==='visible')tick();};
   document.addEventListener('visibilitychange',onVis);
   return()=>{window.clearInterval(timer);document.removeEventListener('visibilitychange',onVis);};
- },[refresh]);
+ },[harness,refresh]);
 
  useEffect(()=>{
   const canvas=canvasRef.current,labels=labelsRef.current;
@@ -235,6 +252,9 @@ export function HqCommandCenter({initial,pairHash=''}:{initial:HqSummary;pairHas
  const comms=useMemo(()=>(board?.comms??[]).filter(item=>commsDept==='all'||item.department===commsDept).slice(0,12),[board,commsDept]);
  const roomAgents=room?agentsFor(room):[];
  const showBusiness=panel==='all'||room==='ceo';
+ const rankedTenders=board?rankedSalesTenders(board.work,board.decisions):[];
+ const salesRecords=room==='sales'&&active?unrankedSalesRecords(active.records,board?.work??[]):active?.records??[];
+ const decide=(id:string,decision:'approved'|'rejected')=>void post({action:'decide_approval',id,decision});
 
  return <main className={`hq${panelOpen?' panel-open':''}`}>
   <header className="hq-top">
@@ -276,7 +296,7 @@ export function HqCommandCenter({initial,pairHash=''}:{initial:HqSummary;pairHas
   {panelOpen&&<aside className="hq-panel" role="dialog" aria-label={panel==='all'?'Бүх ажил':active?.label}>
    <button type="button" className="hq-close" onClick={goHome} aria-label="Хаах">✕</button>
    <small>STILL PARTNERS　/　HQ</small>
-   <h2>{panel==='all'?'Бүх ажил':active?.label}</h2>
+   <h2>{salesBrief?'Борлуулалт':panel==='all'?'Бүх ажил':active?.label}</h2>
    {error&&<p className="hq-error" role="alert">{error}</p>}
    {pairHash&&pairState!=='done'&&!board?.paired&&<section className="hq-system">
     <p>AI CEO-г энэ оффистой холбох уу? Холбосны дараа AI CEO зөвхөн HQ самбарын даалгавар уншиж, үр дүн нийтэлнэ. Төлбөр, имэйл, устгал хийхгүй.</p>
@@ -308,12 +328,7 @@ export function HqCommandCenter({initial,pairHash=''}:{initial:HqSummary;pairHas
     {pending.length?pending.map(item=><article className="hq-task" key={item.id}>
      <strong>{item.title}</strong>
      <p>{item.detail}</p>
-     {item.kind==='decision'?<>
-      <span className="hq-status">Зөвшөөрөл хүлээж байна</span>
-      <p className="hq-note">Төлбөр болон илгээлт зөвхөн эзэмшигчийн зөвшөөрлөөр үргэлжилнэ. Энэ товч төлбөр хийхгүй, имэйл илгээхгүй.</p>
-      <button type="button" onClick={()=>void post({action:'decide_approval',id:item.id,decision:'approved'})}>Зөвшөөрөх</button>
-      <button type="button" onClick={()=>void post({action:'decide_approval',id:item.id,decision:'rejected'})}>Татгалзах</button>
-     </>:<>
+     {item.kind==='decision'?<HqDecisionActions id={item.id} busy={busy} onDecide={decide}/>:<>
       <span className="hq-status">Эзэмшигчийн хариу хэрэгтэй</span>
       <textarea value={replyDraft[item.id]??''} onChange={e=>setReplyDraft(current=>({...current,[item.id]:e.target.value}))} maxLength={2000} placeholder="AI CEO-д хариу бичих"/>
       <button type="button" disabled={busy||!(replyDraft[item.id]??'').trim()} onClick={()=>void post({action:'reply_task',id:item.id,reply:replyDraft[item.id]})}>Хариу илгээх</button>
@@ -324,16 +339,18 @@ export function HqCommandCenter({initial,pairHash=''}:{initial:HqSummary;pairHas
     <h3>Болсон</h3>
     {doneItems.length?doneItems.map(item=><article className="hq-task" key={item.id}><strong>✓ {item.department} · {item.title}</strong><p>{item.detail}</p></article>):<p className="hq-empty">Дууссан ажил хараахан алга.</p>}
    </>}
-   {room&&room!=='ceo'&&active&&<>
-    <p className="hq-summary">{active.records.length?active.summary:active.summary.includes('уншигдсангүй')?active.summary:'Энэ өрөөнд харуулах нээлттэй бүртгэл алга.'}</p>
-    {active.links.map(link=><Link key={link.href+link.label} href={link.href}>{link.label}</Link>)}
+   {room==='sales'&&salesBrief&&<HqTenderBrief items={rankedTenders} busy={busy} onBack={()=>setSalesBrief(false)} onDecide={decide}/>}
+   {room&&room!=='ceo'&&active&&!salesBrief&&<>
+    <p className="hq-summary">{(room==='sales'?salesRecords:active.records).length?active.summary:active.summary.includes('уншигдсангүй')?active.summary:'Энэ өрөөнд харуулах нээлттэй бүртгэл алга.'}</p>
+    {active.links.map(link=>room==='sales'&&link.href==='/office/tenders'?<button key={link.href+link.label} type="button" className="hq-main" onClick={()=>setSalesBrief(true)}>{link.label}</button>:<Link key={link.href+link.label} href={link.href}>{link.label}</Link>)}
+    {room==='sales'&&<a className="hq-system-link" href="/office/tenders">Хуучин тендерийн жагсаалт</a>}
     {active.metrics.length>0&&<div className="hq-metrics">{active.metrics.map(m=><article key={m.label}><small>{m.label}</small><strong>{m.value}</strong></article>)}</div>}
-    <small>НЭЭЛТТЭЙ {active.records.length}　/　НИЙТ {active.records.length}</small>
-    {active.records.length?active.records.map(item=><article className="hq-task" key={item.id}>
+    <small>НЭЭЛТТЭЙ {(room==='sales'?salesRecords:active.records).length}　/　НИЙТ {(room==='sales'?salesRecords:active.records).length}</small>
+    {(room==='sales'?salesRecords:active.records).length?(room==='sales'?salesRecords:active.records).map(item=><article className="hq-task" key={item.id}>
      <strong>{item.title}</strong>
      <p>{item.detail}</p>
      {stamp(item.at)&&<small>{stamp(item.at)}</small>}
-     {item.href&&<Link href={item.href}>Нээх</Link>}
+     {item.href&&(room==='sales'&&item.href==='/office/tenders'?<button type="button" onClick={()=>setSalesBrief(true)}>Танилцуулга</button>:<Link href={item.href}>Нээх</Link>)}
     </article>):<p className="hq-empty">Энэ өрөөнд харуулах нээлттэй бүртгэл алга.</p>}
     {roomAgents.length>0&&roomAgents.map(agent=><article className="hq-record" key={agent.id}><strong>{agent.name}</strong><p>{agent.duty}</p></article>)}
     {room==='audit'&&board?.paired&&<section className="hq-system">
@@ -345,7 +362,7 @@ export function HqCommandCenter({initial,pairHash=''}:{initial:HqSummary;pairHas
      </>}
     </section>}
    </>}
-   {(showBusiness||room)&&<>
+   {(showBusiness||room)&&!salesBrief&&<>
     <h3>Харилцаа</h3>
     <div className="hq-command-row">
      <select value={commsDept} onChange={e=>setCommsDept(e.target.value)} aria-label="Хэлтэс шүүх">
