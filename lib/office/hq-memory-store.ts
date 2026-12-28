@@ -48,9 +48,19 @@ export async function updateJson<T extends {version:number}>(store:HqObjectStore
  for(let i=0;i<attempts;i++){
   const current=await readJson<T>(store,path);
   const next=mutate(current);
-  await writeJson(store,path,next);
-  const saved=await readJson<T>(store,path);
-  if(saved&&saved.version===next.version)return saved;
+  const body=JSON.stringify(next);
+  await store.put(path,body);
+  for(let read=0;read<3;read++){
+   const raw=await store.get(path);
+   if(raw===body)return next;
+   if(raw){
+    try{
+     const saved=JSON.parse(raw) as T;
+     if(saved.version===next.version)return saved;
+     if(saved.version>next.version)break;
+    }catch{/* retry a stale or partial read */}
+   }
+  }
  }
  throw new HqStorageError('HQ board update conflicted. Retry.');
 }

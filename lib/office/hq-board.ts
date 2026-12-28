@@ -21,7 +21,7 @@ export type HqCommandTarget='all'|'finance'|'ops'|'hr'|'sales';
 export type HqCommandUrgency='normal'|'urgent';
 export type HqTaskStatus='queued'|'in_progress'|'needs_owner'|'done'|'failed';
 export type HqWorkStatus='open'|'waiting'|'done'|'blocked';
-export type HqDecisionStatus='pending'|'approved'|'rejected';
+export type HqDecisionStatus='pending'|'approved'|'rejected'|'withdrawn';
 
 export type HqOwnerTask={
  id:string;
@@ -30,6 +30,8 @@ export type HqOwnerTask={
  department:HqCommandTarget;
  status:HqTaskStatus;
  result:string|null;
+ ownerReply:string|null;
+ requestId:string|null;
  createdAt:string;
  updatedAt:string;
  claimedAt:string|null;
@@ -73,6 +75,7 @@ export type HqAuditFinding={
  detail:string;
  severity:'info'|'contradiction'|'gap';
  at:string;
+ resolved:boolean;
 };
 
 export type HqHandoffRecord={
@@ -117,11 +120,31 @@ export function pendingDecisions(board:HqBoard){
  return board.decisions.filter(item=>item.status==='pending');
 }
 
+const DEPARTMENT_LABEL:Record<string,string>={all:'AI CEO',ceo:'CEO',hr:'Хүний нөөц',ops:'Үйл ажиллагаа',finance:'Санхүү',sales:'Борлуулалт',audit:'Аудит',archive:'Архив'};
+
+export function departmentLabel(id:string){
+ return DEPARTMENT_LABEL[id]??id;
+}
+
 export function hqCeoListedItems(board:HqBoard){
- const pending=pendingDecisions(board);
- const active=board.tasks.filter(item=>item.status==='queued'||item.status==='in_progress'||item.status==='needs_owner'||item.status==='failed').map(item=>({id:item.id,title:item.text,detail:item.result||taskStatusLabel(item.status),status:item.status}));
- const done=board.tasks.filter(item=>item.status==='done').map(item=>({id:item.id,title:item.text,detail:item.result||'Дууссан'}));
+ const pending=[
+  ...pendingDecisions(board).map(item=>({id:item.id,kind:'decision' as const,title:item.title,detail:item.detail})),
+  ...board.tasks.filter(item=>item.status==='needs_owner').map(item=>({id:item.id,kind:'task' as const,title:item.text,detail:item.result||taskStatusLabel(item.status)}))
+ ];
+ const active=[
+  ...board.tasks.filter(item=>item.status==='queued'||item.status==='in_progress'||item.status==='failed').map(item=>({id:item.id,title:item.text,detail:item.ownerReply||item.result||taskStatusLabel(item.status),status:item.status,department:departmentLabel(item.department)})),
+  ...board.work.filter(item=>item.status==='open'||item.status==='waiting'||item.status==='blocked').map(item=>({id:item.id,title:item.title,detail:item.detail,status:item.status,department:departmentLabel(item.department)}))
+ ];
+ const done=[
+  ...board.tasks.filter(item=>item.status==='done').map(item=>({id:item.id,title:item.text,detail:item.result||'Дууссан',department:departmentLabel(item.department)})),
+  ...board.work.filter(item=>item.status==='done').slice(0,8).map(item=>({id:item.id,title:item.title,detail:item.detail,department:departmentLabel(item.department)}))
+ ];
  return {pending,active,done,count:pending.length+active.length+done.length};
+}
+
+export function isHqTimestamp(value:string){
+ if(!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(value))return false;
+ return Number.isFinite(Date.parse(value));
 }
 
 export function taskStatusLabel(status:HqTaskStatus){
@@ -144,6 +167,8 @@ export function liveBoardFromLegacy(raw:HqLegacyBoard|null|undefined,capability:
    department:item.department??'all',
    status:item.status==='error'?'failed':'queued',
    result:null,
+   ownerReply:null,
+   requestId:null,
    createdAt:item.createdAt||now,
    updatedAt:now,
    claimedAt:null

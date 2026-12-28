@@ -4,6 +4,7 @@ import {getPerthIsoDate,addIsoDays} from '@/lib/operations/dates';
 import {invoiceSnapshotSchema} from './invoice-snapshot';
 import {invoiceState,type InvoiceEvent} from './invoice-events';
 import {loadTenderSnapshot} from './tenders/store';
+import {locationsFromJobs} from './hq-locations';
 import {
  BILLING_HOURS_PER_TONNE
 } from './tonnage';
@@ -51,8 +52,8 @@ function room(partial:HqRoom):HqRoom{
  return {...partial,notes:[...partial.notes,'Энэ өрөө зөвхөн уншина. Төлбөр, имэйл, бүртгэл эндээс өөрчлөгдөхгүй.']};
 }
 
-export async function loadHqSummary():Promise<HqSummary>{
- const db=await createServerSupabaseClient();
+export async function loadHqSummary(dbClient?:Awaited<ReturnType<typeof createServerSupabaseClient>>,options?:{deriveLocations?:boolean}):Promise<HqSummary>{
+ const db=dbClient??await createServerSupabaseClient();
  const today=getPerthIsoDate();
  const generatedAt=new Date().toISOString();
  const unavailable:string[]=[];
@@ -70,7 +71,7 @@ export async function loadHqSummary():Promise<HqSummary>{
    if(error)throw new Error(error.message);
    return count??0;
   },0),
-  safeQuery('office_locations',unavailable,async()=>{
+  options?.deriveLocations?Promise.resolve([] as {id:string;client_id:string;client_name:string;client_active:boolean;site_name:string;project_active:boolean}[]):safeQuery('office_locations',unavailable,async()=>{
    const {data,error}=await db.rpc('office_locations');
    if(error)throw new Error(error.message);
    return (data??[]) as {id:string;client_id:string;client_name:string;client_active:boolean;site_name:string;project_active:boolean}[];
@@ -103,6 +104,7 @@ export async function loadHqSummary():Promise<HqSummary>{
   safeQuery('office_contractor_settings',unavailable,()=>allRows((a,b)=>db.from('office_contractor_settings').select('worker_id,engagement_group,updated_at').order('worker_id').range(a,b),2000),[])
  ]);
 
+ const locationRows=options?.deriveLocations?locationsFromJobs(jobs as {id:string;client_id:string;site_name?:string|null;title?:string|null;status?:string|null;project_status?:string|null}[],clients as {id:string;name:string;is_active?:boolean|null}[]):locations;
  const workerName=new Map(workers.map(w=>[text(w.id),text(w.full_name,'Гэрээт')]));
  const jobName=new Map(jobs.map(j=>[text(j.id),text(j.site_name)||text(j.title,'Талбай')]));
  const clientName=new Map(clients.map(c=>[text(c.id),text(c.name,'Харилцагч')]));
@@ -110,7 +112,7 @@ export async function loadHqSummary():Promise<HqSummary>{
  const recentHours=workEntries.reduce((sum,row)=>sum+num(row.hours),0);
  const recentTonnes=billingTonnes(recentHours);
  const unapprovedRecent=workEntries.filter(row=>row.approved!==true);
- const activeSites=locations.filter(row=>row.project_active&&row.client_active!==false);
+ const activeSites=locationRows.filter(row=>row.project_active&&row.client_active!==false);
  const activeClients=clients.filter(row=>row.is_active!==false);
  const activeWorkers=workers.filter(row=>row.is_active!==false&&row.account_enabled!==false);
 

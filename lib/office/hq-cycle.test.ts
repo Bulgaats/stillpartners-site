@@ -37,7 +37,7 @@ describe('HQ Level 3 merge gates',()=>{
    {id:'11111111-1111-4111-8111-111111111111',title:'Төлбөрийн ноорог',detail:'Эзэмшигчийн шийдвэр',action:'payment',target:'pay-1',status:'pending',requestedAt:'2026-12-28T00:00:00.000Z',decidedAt:null,decidedBy:null},
    {id:'22222222-2222-4222-8222-222222222222',title:'Имэйл ноорог',detail:'Эзэмшигчийн шийдвэр',action:'external_email',target:'mail-1',status:'pending',requestedAt:'2026-12-28T00:00:00.000Z',decidedAt:null,decidedBy:null}
   ];
-  board.tasks=[{id:'obj-1',text:'Өнөөдрийн ажил',urgency:'normal',department:'all',status:'queued',result:null,createdAt:'2026-12-28T00:00:00.000Z',updatedAt:'2026-12-28T00:00:00.000Z',claimedAt:null}];
+  board.tasks=[{id:'obj-1',text:'Өнөөдрийн ажил',urgency:'normal',department:'all',status:'queued',result:null,ownerReply:null,requestId:null,createdAt:'2026-12-28T00:00:00.000Z',updatedAt:'2026-12-28T00:00:00.000Z',claimedAt:null}];
   board.approvals=board.decisions;
   const listed=hqCeoListedItems(board);
   expect(listed.pending).toHaveLength(2);

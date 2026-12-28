@@ -34,6 +34,11 @@ export function HqCommandCenter({initial,pairHash=''}:{initial:HqSummary;pairHas
  const [submitted,setSubmitted]=useState(false);
  const [commsDept,setCommsDept]=useState('all');
  const [pairState,setPairState]=useState<'idle'|'saving'|'done'|'error'>('idle');
+ const [replyDraft,setReplyDraft]=useState<Record<string,string>>({});
+ const [revokeAsk,setRevokeAsk]=useState(false);
+ const requestIdRef=useRef<string|null>(null);
+ const refreshLock=useRef(false);
+ const lastSummaryAt=useRef(0);
 
  const room=panel!=='closed'&&panel!=='all'?panel:null;
  const panelOpen=panel!=='closed';
@@ -75,23 +80,40 @@ export function HqCommandCenter({initial,pairHash=''}:{initial:HqSummary;pairHas
   }
  },[]);
 
- const refresh=useCallback(async(quiet=false)=>{
+ const loginNext=useCallback(()=>{
+  const next=pairHash?`/office/hq?pair=${pairHash}`:'/office/hq';
+  window.location.href=`/login?next=${encodeURIComponent(next)}`;
+ },[pairHash]);
+
+ const refresh=useCallback(async(quiet=false,boardOnly=false)=>{
+  if(refreshLock.current)return;
+  refreshLock.current=true;
   if(!quiet){setBusy(true);setError('');}
   try{
-   const res=await fetch('/api/office/hq/office',{cache:'no-store'});
-   if(res.status===401){window.location.href='/login?next=%2Foffice%2Fhq';return;}
+   const res=await fetch(boardOnly?'/api/office/hq/office?scope=board':'/api/office/hq/office',{cache:'no-store'});
+   if(res.status===401){loginNext();return;}
    if(!res.ok)throw new Error('load');
-   applyOffice(await res.json() as OfficeState);
+   const data=await res.json() as OfficeState;
+   if(boardOnly&&data.board){
+    setBoard(data.board);
+    sceneRef.current?.setHandoffs(data.board.handoffs??[]);
+   }else{
+    applyOffice(data);
+    lastSummaryAt.current=Date.now();
+   }
   }catch{
    if(!quiet)setError('Оффис шинэчлэгдсэнгүй. Дахин оролдоно уу.');
-  }finally{if(!quiet)setBusy(false);}
- },[applyOffice]);
+  }finally{
+   refreshLock.current=false;
+   if(!quiet)setBusy(false);
+  }
+ },[applyOffice,loginNext]);
 
  const post=useCallback(async(body:Record<string,unknown>)=>{
   setBusy(true);setError('');
   try{
    const res=await fetch('/api/office/hq/office',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});
-   if(res.status===401){window.location.href='/login?next=%2Foffice%2Fhq';return;}
+   if(res.status===401){loginNext();return;}
    const data=await res.json() as OfficeState&{error?:string};
    if(!res.ok)throw new Error(data.error||'request');
    if(data.board)applyOffice(data);
@@ -99,23 +121,25 @@ export function HqCommandCenter({initial,pairHash=''}:{initial:HqSummary;pairHas
   }catch(err){
    setError(err instanceof Error?err.message:'Хүсэлт амжилтгүй.');
   }finally{setBusy(false);}
- },[applyOffice,refresh]);
+ },[applyOffice,loginNext,refresh]);
 
  const submitCommand=useCallback(async()=>{
-  if(objective.trim().length<3)return;
+  if(objective.trim().length<3||busy)return;
+  if(!requestIdRef.current)requestIdRef.current=crypto.randomUUID();
   setBusy(true);setError('');setSubmitted(false);
   try{
-   const res=await fetch('/api/office/hq/office',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action:'objective',objective,urgency,department})});
-   if(res.status===401){window.location.href='/login?next=%2Foffice%2Fhq';return;}
+   const res=await fetch('/api/office/hq/office',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action:'objective',objective,urgency,department,requestId:requestIdRef.current})});
+   if(res.status===401){loginNext();return;}
    const data=await res.json() as OfficeState&{error?:string};
-   if(!res.ok)throw new Error(data.error||'request');
+   if(!res.ok)throw new Error(data.error||'Даалгавар хадгалагдсангүй.');
    applyOffice(data);
    setSubmitted(true);
    setObjective('');
+   requestIdRef.current=null;
   }catch(err){
    setError(err instanceof Error?err.message:'Даалгавар хадгалагдсангүй.');
   }finally{setBusy(false);}
- },[applyOffice,department,objective,urgency]);
+ },[applyOffice,busy,department,loginNext,objective,urgency]);
 
  const confirmPair=useCallback(async()=>{
   if(!pairHash)return;
@@ -124,6 +148,7 @@ export function HqCommandCenter({initial,pairHash=''}:{initial:HqSummary;pairHas
    const res=await fetch('/api/office/hq/pair',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action:'pair',hash:pairHash})});
    if(!res.ok)throw new Error('pair');
    setPairState('done');
+   window.history.replaceState({},'', '/office/hq');
    await refresh(true);
   }catch{setPairState('error');}
  },[pairHash,refresh]);
@@ -140,8 +165,15 @@ export function HqCommandCenter({initial,pairHash=''}:{initial:HqSummary;pairHas
 
  useEffect(()=>{void refresh();},[refresh]);
  useEffect(()=>{
-  const timer=window.setInterval(()=>{void refresh(true);},8000);
-  return()=>window.clearInterval(timer);
+  const tick=()=>{
+   if(document.visibilityState!=='visible')return;
+   const stale=Date.now()-lastSummaryAt.current>180000;
+   void refresh(true,!stale);
+  };
+  const timer=window.setInterval(tick,25000);
+  const onVis=()=>{if(document.visibilityState==='visible')tick();};
+  document.addEventListener('visibilitychange',onVis);
+  return()=>{window.clearInterval(timer);document.removeEventListener('visibilitychange',onVis);};
  },[refresh]);
 
  useEffect(()=>{
@@ -184,7 +216,7 @@ export function HqCommandCenter({initial,pairHash=''}:{initial:HqSummary;pairHas
  const doneItems=listed.done;
  const activeItems=listed.active;
  const stamp=(value:string|null|undefined)=>value?formatPerth(value):'';
- const comms=useMemo(()=>(board?.comms??[]).filter(item=>commsDept==='all'||item.department===commsDept),[board,commsDept]);
+ const comms=useMemo(()=>(board?.comms??[]).filter(item=>commsDept==='all'||item.department===commsDept).slice(0,12),[board,commsDept]);
  const roomAgents=room?agentsFor(room):[];
  const showBusiness=panel==='all'||room==='ceo';
 
@@ -220,21 +252,22 @@ export function HqCommandCenter({initial,pairHash=''}:{initial:HqSummary;pairHas
    <small className="hq-tip">Чирж эргүүлнэ · Алба сонгоно</small>
   </footer>
   {pairHash&&pairState!=='done'&&!panelOpen&&<section className="hq-fallback">
-   <p>Гадаад туслахыг энэ оффистой холбох уу? Холбосны дараа туслах зөвхөн HQ самбарын даалгавар уншиж, үр дүн нийтэлнэ. Төлбөр, имэйл, устгал хийхгүй.</p>
+   <p>AI CEO-г энэ оффистой холбох уу? Холбосны дараа AI CEO зөвхөн HQ самбарын даалгавар уншиж, үр дүн нийтэлнэ. Төлбөр, имэйл, устгал хийхгүй.</p>
    <button type="button" className="hq-main" disabled={pairState==='saving'} onClick={()=>void confirmPair()}>Холболтыг баталгаажуулах</button>
    {pairState==='error'&&<p className="hq-error">Холболт хадгалагдсангүй.</p>}
   </section>}
+  {pairState==='done'&&!panelOpen&&<section className="hq-fallback"><p className="hq-calm">AI CEO холбогдлоо.</p></section>}
   {panelOpen&&<aside className="hq-panel" role="dialog" aria-label={panel==='all'?'Бүх ажил':active?.label}>
    <button type="button" className="hq-close" onClick={goHome} aria-label="Хаах">✕</button>
    <small>STILL PARTNERS　/　HQ</small>
    <h2>{panel==='all'?'Бүх ажил':active?.label}</h2>
    {error&&<p className="hq-error" role="alert">{error}</p>}
    {pairHash&&pairState!=='done'&&<section className="hq-system">
-    <p>Гадаад туслахыг энэ оффистой холбох уу? Холбосны дараа туслах зөвхөн HQ самбарын даалгавар уншиж, үр дүн нийтэлнэ. Төлбөр, имэйл, устгал хийхгүй.</p>
+    <p>AI CEO-г энэ оффистой холбох уу? Холбосны дараа AI CEO зөвхөн HQ самбарын даалгавар уншиж, үр дүн нийтэлнэ. Төлбөр, имэйл, устгал хийхгүй.</p>
     <button type="button" className="hq-main" disabled={pairState==='saving'} onClick={()=>void confirmPair()}>Холболтыг баталгаажуулах</button>
     {pairState==='error'&&<p className="hq-error">Холболт хадгалагдсангүй.</p>}
    </section>}
-   {board?.paired&&<p className="hq-calm">Гадаад туслах холбогдсон. <button type="button" className="hq-system-link" onClick={()=>void revokePair()}>Холболтыг цуцлах</button></p>}
+   {pairState==='done'&&<p className="hq-calm">AI CEO холбогдлоо.</p>}
    {showBusiness&&<>
     <h3>Даалгавар өгөх</h3>
     <form onSubmit={e=>{e.preventDefault();submitCommand();}}>
@@ -253,23 +286,30 @@ export function HqCommandCenter({initial,pairHash=''}:{initial:HqSummary;pairHas
      <div className="hq-presets">{PRESETS.map(item=><button key={item.label} type="button" onClick={()=>{setObjective(item.text);setDepartment(item.department);}}>{item.label}</button>)}</div>
      <button type="submit" className="hq-main" disabled={busy||objective.trim().length<3}>Илгээх</button>
     </form>
-    {submitted&&<p className="hq-calm">Даалгавар хадгалагдлаа · туслах үр дүнг энд нийтэлнэ</p>}
+    {submitted&&<p className="hq-calm">Даалгавар хадгалагдлаа · AI CEO үр дүнг энд нийтэлнэ</p>}
     <small>НЭЭЛТТЭЙ {listed.pending.length+listed.active.length}　/　НИЙТ {listed.count}</small>
     <h3>Шийдвэр хэрэгтэй</h3>
     {pending.length?pending.map(item=><article className="hq-task" key={item.id}>
      <strong>{item.title}</strong>
      <p>{item.detail}</p>
-     <span className="hq-status">Зөвшөөрөл хүлээж байна</span>
-     <button type="button" onClick={()=>void post({action:'decide_approval',id:item.id,decision:'approved'})}>Шийдвэрийг бүртгэх · төлбөр, илгээлт хийхгүй</button>
-     <button type="button" onClick={()=>void post({action:'decide_approval',id:item.id,decision:'rejected'})}>Татгалзсаныг бүртгэх · юу ч илгээхгүй</button>
+     {item.kind==='decision'?<>
+      <span className="hq-status">Зөвшөөрөл хүлээж байна</span>
+      <p className="hq-note">Төлбөр болон илгээлт зөвхөн эзэмшигчийн зөвшөөрлөөр үргэлжилнэ. Энэ товч төлбөр хийхгүй, имэйл илгээхгүй.</p>
+      <button type="button" onClick={()=>void post({action:'decide_approval',id:item.id,decision:'approved'})}>Зөвшөөрөх</button>
+      <button type="button" onClick={()=>void post({action:'decide_approval',id:item.id,decision:'rejected'})}>Татгалзах</button>
+     </>:<>
+      <span className="hq-status">Эзэмшигчийн хариу хэрэгтэй</span>
+      <textarea value={replyDraft[item.id]??''} onChange={e=>setReplyDraft(current=>({...current,[item.id]:e.target.value}))} maxLength={2000} placeholder="AI CEO-д хариу бичих"/>
+      <button type="button" disabled={busy||!(replyDraft[item.id]??'').trim()} onClick={()=>void post({action:'reply_task',id:item.id,reply:replyDraft[item.id]})}>Хариу илгээх</button>
+     </>}
     </article>):<p className="hq-empty">Одоогоор шийдвэр хүлээсэн ажил алга.</p>}
     <h3>Хийгдэж байна</h3>
-    {activeItems.length?activeItems.map(item=><article className="hq-task" key={item.id}><strong>{item.title}</strong><p>{item.detail}</p><span className="hq-status">{taskStatusLabel(item.status)}</span></article>):<p className="hq-empty">Идэвхтэй ажил алга.</p>}
+    {activeItems.length?activeItems.map(item=><article className="hq-task" key={item.id}><strong>{item.department} · {item.title}</strong><p>{item.detail}</p><span className="hq-status">{item.status==='open'||item.status==='waiting'||item.status==='blocked'?item.status==='blocked'?'Гацсан':item.status==='waiting'?'Хүлээгдэж буй':'Нээлттэй':taskStatusLabel(item.status)}</span></article>):<p className="hq-empty">Идэвхтэй ажил алга.</p>}
     <h3>Болсон</h3>
-    {doneItems.length?doneItems.map(item=><article className="hq-task" key={item.id}><strong>✓ {item.title}</strong><p>{item.detail}</p></article>):<p className="hq-empty">Дууссан ажил хараахан алга.</p>}
+    {doneItems.length?doneItems.map(item=><article className="hq-task" key={item.id}><strong>✓ {item.department} · {item.title}</strong><p>{item.detail}</p></article>):<p className="hq-empty">Дууссан ажил хараахан алга.</p>}
    </>}
    {room&&room!=='ceo'&&active&&<>
-    <p className="hq-summary">{active.records.length?active.summary:'Энэ өрөөнд харуулах нээлттэй бүртгэл алга.'}</p>
+    <p className="hq-summary">{active.records.length?active.summary:active.summary.includes('уншигдсангүй')?active.summary:'Энэ өрөөнд харуулах нээлттэй бүртгэл алга.'}</p>
     {active.links.map(link=><Link key={link.href+link.label} href={link.href}>{link.label}</Link>)}
     {active.metrics.length>0&&<div className="hq-metrics">{active.metrics.map(m=><article key={m.label}><small>{m.label}</small><strong>{m.value}</strong></article>)}</div>}
     <small>НЭЭЛТТЭЙ {active.records.length}　/　НИЙТ {active.records.length}</small>
@@ -280,6 +320,14 @@ export function HqCommandCenter({initial,pairHash=''}:{initial:HqSummary;pairHas
      {item.href&&<Link href={item.href}>Нээх</Link>}
     </article>):<p className="hq-empty">Энэ өрөөнд харуулах нээлттэй бүртгэл алга.</p>}
     {roomAgents.length>0&&roomAgents.map(agent=><article className="hq-record" key={agent.id}><strong>{agent.name}</strong><p>{agent.duty}</p></article>)}
+    {room==='audit'&&board?.paired&&<section className="hq-system">
+     <p>AI CEO холбогдсон.</p>
+     {!revokeAsk?<button type="button" className="hq-system-link" onClick={()=>setRevokeAsk(true)}>Холболтыг цуцлах</button>:<>
+      <p>Холболтыг цуцлах уу? AI CEO дахин холбогдох хүртэл даалгавар авахгүй.</p>
+      <button type="button" onClick={()=>{setRevokeAsk(false);void revokePair();}}>Цуцлахыг баталгаажуулах</button>
+      <button type="button" onClick={()=>setRevokeAsk(false)}>Болих</button>
+     </>}
+    </section>}
    </>}
    {(showBusiness||room)&&<>
     <h3>Харилцаа</h3>
@@ -301,7 +349,7 @@ export function HqCommandCenter({initial,pairHash=''}:{initial:HqSummary;pairHas
     </article>):<p className="hq-empty">Харилцаа хараахан алга.</p>}
     {showBusiness&&<>
      <h3>Хараат бус аудитын дүгнэлт</h3>
-     {(board?.audit??[]).length?(board?.audit??[]).map(item=><article className="hq-record" key={item.id}><strong>{item.title}</strong><p>{item.detail}</p>{stamp(item.at)&&<small>{stamp(item.at)}</small>}</article>):<p className="hq-empty">Аудитын дүгнэлт хараахан нийтлэгдээгүй.</p>}
+     {(board?.audit??[]).filter(item=>!item.resolved).length?(board?.audit??[]).filter(item=>!item.resolved).map(item=><article className="hq-record" key={item.id}><strong>{item.title}</strong><p>{item.detail}</p>{stamp(item.at)&&<small>{stamp(item.at)}</small>}</article>):<p className="hq-empty">Аудитын дүгнэлт хараахан нийтлэгдээгүй.</p>}
     </>}
    </>}
   </aside>}

@@ -18,9 +18,10 @@ export const maxDuration=60;
 
 export default async function OfficeHqPage({searchParams}:{searchParams:Promise<{pair?:string}>}){
  const session=await getSessionProfile().catch(()=>null);
- if(!session)redirect('/login?next=%2Foffice%2Fhq');
+ const pair=(await searchParams).pair??'';
+ const next= /^[a-f0-9]{64}$/.test(pair)?`/office/hq?pair=${pair}`:'/office/hq';
+ if(!session)redirect(`/login?next=${encodeURIComponent(next)}`);
  if(session.profile.role!=='admin'||!session.profile.is_active)redirect('/office');
  const summary=await loadHqSummary().catch(()=>hqLoadFailure());
- const pair=(await searchParams).pair??'';
  return <HqCommandCenter initial={summary} pairHash={/^[a-f0-9]{64}$/.test(pair)?pair:''}/>;
 }

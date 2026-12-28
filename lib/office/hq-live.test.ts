@@ -5,7 +5,10 @@ vi.mock('./hq-summary',()=>({loadHqSummary:async()=>({generatedAt:'2026-12-28T00
 
 import {createMemoryHqStore,HqStorageError} from './hq-memory-store';
 import {loadHqBoard,saveHqItem,setHqStoreForTests,loadHqMeta} from './hq-store';
-import {claimHqTask,decideHqApproval,pairHqBridge,publishHqDecision,revokeHqBridge,submitOwnerTask,updateHqTask} from './hq-runtime';
+import {claimHqTask,decideHqApproval,pairHqBridge,publishHqDecision,replyOwnerTask,requirePairedToken,revokeHqBridge,submitOwnerTask,updateHqTask} from './hq-runtime';
+import {locationsFromJobs} from './hq-locations';
+import {sealHqSecret,unsealHqSecret} from './hq-crypto';
+import {isHqTimestamp} from './hq-board';
 import {hashHqToken,tokenMatchesHash,hashesMatch} from './hq-bridge-auth';
 import {signHqWebhook,verifyHqWebhook,addressIsPublic} from './hq-webhook';
 import {liveBoardFromLegacy} from './hq-board';
@@ -81,8 +84,44 @@ describe('HQ live board',()=>{
  });
 
  it('does not treat a missing object as a wiped board after a read error path',async()=>{
-  await saveHqItem('tasks',{id:'44444444-4444-4444-8444-444444444444',text:'Хадгалсан',urgency:'normal',department:'all',status:'queued',result:null,createdAt:'2026-12-28T00:00:00.000Z',updatedAt:'2026-12-28T00:00:00.000Z',claimedAt:null});
+  await saveHqItem('tasks',{id:'44444444-4444-4444-8444-444444444444',text:'Хадгалсан',urgency:'normal',department:'all',status:'queued',result:null,ownerReply:null,requestId:null,createdAt:'2026-12-28T00:00:00.000Z',updatedAt:'2026-12-28T00:00:00.000Z',claimedAt:null});
   const loaded=await loadHqBoard();
   expect(loaded.board.tasks[0].text).toBe('Хадгалсан');
+ });
+
+ it('derives bridge locations from jobs and clients without office_locations',()=>{
+  const rows=locationsFromJobs(
+   [{id:'job-1',client_id:'client-1',site_name:'Harbour Deck',status:'active',project_status:'active'}],
+   [{id:'client-1',name:'Harbour Deck Client',is_active:true}]
+  );
+  expect(rows).toEqual([{id:'job-1',client_id:'client-1',client_name:'Harbour Deck Client',client_active:true,site_name:'Harbour Deck',project_active:true}]);
+ });
+
+ it('does not create board files when a bridge token is missing',async()=>{
+  const store=createMemoryHqStore();
+  setHqStoreForTests(store);
+  await expect(requirePairedToken(null,tokenMatchesHash)).rejects.toThrow(/authentication/i);
+  expect(store.data.size).toBe(0);
+ });
+
+ it('reuses the same owner task for a repeated request id and stores an owner reply',async()=>{
+  const requestId='55555555-5555-4555-8555-555555555555';
+  const first=await submitOwnerTask('Өнөөдрийн ажил шалгах',{requestId});
+  const second=await submitOwnerTask('Өнөөдрийн ажил шалгах',{requestId});
+  expect(first.board.tasks).toHaveLength(1);
+  expect(second.board.tasks).toHaveLength(1);
+  await updateHqTask(requestId,'needs_owner','Эзэмшигчээс асуух зүйл байна.');
+  const replied=await replyOwnerTask(requestId,'Үргэлжлүүл. Төлбөр хийхгүй.');
+  expect(replied.board.tasks[0].status).toBe('queued');
+  expect(replied.board.tasks[0].ownerReply).toContain('Төлбөр хийхгүй');
+ });
+
+ it('seals webhook secrets with a key derived from the existing server credential',()=>{
+  vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY','service-role-test-key-value');
+  const sealed=sealHqSecret('webhook-secret-value');
+  expect(sealed).not.toContain('webhook-secret-value');
+  expect(unsealHqSecret(sealed)).toBe('webhook-secret-value');
+  expect(isHqTimestamp('2026-12-28T00:00:00.000Z')).toBe(true);
+  expect(isHqTimestamp('not-a-time')).toBe(false);
  });
 });

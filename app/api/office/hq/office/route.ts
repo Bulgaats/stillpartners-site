@@ -1,7 +1,7 @@
 import {NextResponse} from 'next/server';
 import {z} from 'zod';
 import {getSessionProfile} from '@/lib/auth/session';
-import {decideHqApproval,readHqOffice,submitOwnerTask} from '@/lib/office/hq-runtime';
+import {decideHqApproval,readHqBoardOnly,readHqOffice,replyOwnerTask,submitOwnerTask} from '@/lib/office/hq-runtime';
 import {HqStorageError} from '@/lib/office/hq-store';
 
 export const dynamic='force-dynamic';
@@ -14,10 +14,11 @@ async function admin(){
  return {session};
 }
 
-export async function GET(){
+export async function GET(request:Request){
  const auth=await admin();
  if(auth.error)return auth.error;
  try{
+  if(new URL(request.url).searchParams.get('scope')==='board')return NextResponse.json(await readHqBoardOnly(),{headers:{'Cache-Control':'private, no-store'}});
   return NextResponse.json(await readHqOffice(),{headers:{'Cache-Control':'private, no-store'}});
  }catch(error){
   const status=error instanceof HqStorageError?503:503;
@@ -26,8 +27,9 @@ export async function GET(){
 }
 
 const bodySchema=z.discriminatedUnion('action',[
- z.object({action:z.literal('objective'),objective:z.string().min(3).max(2000),urgency:z.enum(['normal','urgent']).optional(),department:z.enum(['all','finance','ops','hr','sales']).optional()}),
- z.object({action:z.literal('decide_approval'),id:z.string().uuid(),decision:z.enum(['approved','rejected'])})
+ z.object({action:z.literal('objective'),objective:z.string().min(3).max(2000),urgency:z.enum(['normal','urgent']).optional(),department:z.enum(['all','finance','ops','hr','sales']).optional(),requestId:z.string().uuid().optional()}),
+ z.object({action:z.literal('decide_approval'),id:z.string().uuid(),decision:z.enum(['approved','rejected'])}),
+ z.object({action:z.literal('reply_task'),id:z.string().uuid(),reply:z.string().min(1).max(2000)})
 ]);
 
 export async function POST(request:Request){
@@ -38,10 +40,11 @@ export async function POST(request:Request){
  if(!parsed.success)return NextResponse.json({error:'Invalid HQ request'},{status:400});
  try{
   const body=parsed.data;
-  if(body.action==='objective')return NextResponse.json(await submitOwnerTask(body.objective,{urgency:body.urgency,department:body.department}),{headers:{'Cache-Control':'no-store'}});
+  if(body.action==='objective')return NextResponse.json(await submitOwnerTask(body.objective,{urgency:body.urgency,department:body.department,requestId:body.requestId}),{headers:{'Cache-Control':'no-store'}});
+  if(body.action==='reply_task')return NextResponse.json(await replyOwnerTask(body.id,body.reply),{headers:{'Cache-Control':'no-store'}});
   return NextResponse.json(await decideHqApproval(body.id,body.decision,auth.session.userId),{headers:{'Cache-Control':'no-store'}});
  }catch(error){
-  const message=error instanceof Error?error.message:'HQ request failed';
+  const message=error instanceof HqStorageError?'Оффисын самбар хадгалагдсангүй. Дахин оролдоно уу.':error instanceof Error?error.message:'Хүсэлт амжилтгүй.';
   const status=error instanceof HqStorageError?503:400;
   return NextResponse.json({error:message},{status,headers:{'Cache-Control':'no-store'}});
  }

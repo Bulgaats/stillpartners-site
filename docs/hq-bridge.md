@@ -1,13 +1,14 @@
 # HQ bridge contract
 
-The Still Partners assistant talks to `/office/hq` through a scoped bridge. The bridge can only read and write the HQ work board. It cannot pay, send mail, delete company data, or change accounting tables.
+The AI CEO talks to `/office/hq` through a scoped bridge. The bridge can only read and write the HQ work board. It cannot pay, send mail, delete company data, or change accounting tables.
 
 ## Pairing
 
-1. The assistant creates a secret token and computes `SHA-256` hex of that token.
-2. An active finance admin opens `/office/hq?pair=<sha256 hex>` and presses **Холболтыг баталгаажуулах**.
-3. The server stores only the hash. Pairing again rotates the hash. **Холболтыг цуцлах** revokes it.
-4. No new Vercel environment variable is required.
+1. The AI CEO creates a secret token and computes `SHA-256` hex of that token.
+2. An active finance admin opens `/office/hq?pair=<sha256 hex>`. If the admin is not signed in, login keeps that `pair` value in the `next` path.
+3. The admin presses **Холболтыг баталгаажуулах**. The page then shows that AI CEO is connected and removes `pair` from the URL.
+4. The server stores only the hash. Pairing again rotates the hash and clears any old webhook. Revoke lives in the Audit room and asks for confirmation.
+5. No new Vercel environment variable is required. Webhook secrets are encrypted with a key derived from the existing server-side Supabase service credential.
 
 Admin pairing API, same-origin session cookie:
 
@@ -22,14 +23,14 @@ Every bridge request sends:
 Authorization: Bearer <token>
 ```
 
-The server hashes the token and compares it with the stored hash in constant time.
+A missing or malformed token is rejected with 401 before any storage read or write. The server hashes a present token and compares it with the stored hash in constant time.
 
 ## Reads
 
 `GET /api/office/hq/bridge?view=tasks`
 
 ```json
-{"tasks":[{"id":"uuid","text":"...","urgency":"normal","department":"finance","status":"queued","result":null,"createdAt":"...","updatedAt":"...","claimedAt":null}]}
+{"tasks":[{"id":"uuid","text":"...","urgency":"normal","department":"finance","status":"queued","result":null,"ownerReply":null,"requestId":"uuid","createdAt":"...","updatedAt":"...","claimedAt":null}]}
 ```
 
 `GET /api/office/hq/bridge?view=decisions`
@@ -44,7 +45,13 @@ The server hashes the token and compares it with the stored hash in constant tim
 {"summary":{"generatedAt":"...","today":"YYYY-MM-DD","source":"live","rooms":{},"unavailable":[]}}
 ```
 
-The summary is a read-only snapshot of the live Office records.
+The summary is a read-only server-side snapshot. It uses the service role and select-only queries. Locations are derived from `jobs` and `clients`, because `office_locations` requires a signed-in user.
+
+`GET /api/office/hq/bridge?view=board`
+
+```json
+{"work":[],"audit":[],"comms":[],"handoffs":[],"tasks":[],"decisions":[]}
+```
 
 ## Writes
 
@@ -53,20 +60,22 @@ The summary is a read-only snapshot of the live Office records.
 | action | body | result |
 |---|---|---|
 | `claim` | `{"action":"claim","id":"uuid"}` | queued task becomes `in_progress`; repeat claim is idempotent |
-| `update_task` | `{"action":"update_task","id":"uuid","status":"queued\|in_progress\|needs_owner\|done\|failed","result":"..."}` | updates status and result text |
-| `publish_work` | `{"action":"publish_work","id":"uuid","department":"finance","title":"...","detail":"...","status":"open\|waiting\|done\|blocked","sourceRef":"...","at":"..."}` | shows in the matching room |
+| `update_task` | `{"action":"update_task","id":"uuid","status":"queued\|in_progress\|needs_owner\|done\|failed","result":"..."}` | updates status and result text; line breaks are kept |
+| `publish_work` | `{"action":"publish_work","id":"uuid","department":"finance","title":"...","detail":"...","status":"open\|waiting\|done\|blocked","sourceRef":"...","at":"ISO timestamp"}` | shows in the matching room |
 | `publish_decision` | `{"action":"publish_decision","id":"uuid","title":"...","detail":"...","decisionAction":"review","target":""}` | owner sees a decision request |
-| `publish_comm` | `{"action":"publish_comm","id":"uuid","department":"ops","sender":"...","receiver":"...","message":"...","at":"..."}` | communication entry |
-| `publish_audit` | `{"action":"publish_audit","id":"uuid","title":"...","detail":"...","severity":"info\|contradiction\|gap","at":"..."}` | independent audit finding |
-| `publish_handoff` | `{"action":"publish_handoff","id":"uuid","from":"ops","to":"finance","item":"...","verified":true}` | travelling dots follow this handoff |
+| `withdraw_decision` | `{"action":"withdraw_decision","id":"uuid"}` | withdraws a pending decision |
+| `publish_comm` | `{"action":"publish_comm","id":"uuid","department":"ops","sender":"...","receiver":"...","message":"...","at":"ISO timestamp"}` | communication entry |
+| `publish_audit` | `{"action":"publish_audit","id":"uuid","title":"...","detail":"...","severity":"info\|contradiction\|gap","at":"ISO timestamp"}` | independent audit finding |
+| `resolve_audit` | `{"action":"resolve_audit","id":"uuid"}` | marks a finding resolved |
+| `publish_handoff` | `{"action":"publish_handoff","id":"uuid","from":"ops","to":"finance","item":"...","verified":true,"at":"ISO timestamp"}` | travelling dots follow this handoff |
 | `register_webhook` | `{"action":"register_webhook","url":"https://...","secret":"..."}` | stores URL and encrypted secret |
 | `clear_webhook` | `{"action":"clear_webhook"}` | removes webhook |
 
-Writes with the same `id` are idempotent.
+`at` must be a real timestamp. Writes with the same `id` are idempotent.
 
 ## Wake-up webhook
 
-When a new owner task or an owner decision is saved, the server POSTs:
+When a new owner task, an owner reply, or an owner decision is saved, the server POSTs:
 
 ```json
 {"type":"task","id":"uuid"}
@@ -91,7 +100,9 @@ The URL must be `https`. Private, loopback, and link-local hosts are refused. A 
 The signed-in admin page uses:
 
 - `GET /api/office/hq/office`
-- `POST /api/office/hq/office` `{"action":"objective","objective":"...","urgency":"normal","department":"all"}`
+- `GET /api/office/hq/office?scope=board`
+- `POST /api/office/hq/office` `{"action":"objective","objective":"...","urgency":"normal","department":"all","requestId":"uuid"}`
 - `POST /api/office/hq/office` `{"action":"decide_approval","id":"uuid","decision":"approved"}`
+- `POST /api/office/hq/office` `{"action":"reply_task","id":"uuid","reply":"..."}`
 
-The office records the decision. It does not pay, send, or delete.
+A repeated `requestId` returns the already saved task. The office records the decision. It does not pay, send, or delete.

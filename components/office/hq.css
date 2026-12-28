@@ -30,7 +30,7 @@
 .hq-main:hover{background:#9affee!important}
 .hq-record{padding:12px 0;border-top:1px solid #294655;overflow-wrap:anywhere}
 .hq-task{display:block;width:100%;margin:9px 0;padding:12px 14px;border:1px solid #365267;border-radius:10px;background:#0b2135;text-align:left}
-.hq-task p{margin:6px 0}
+.hq-task p,.hq-record p{margin:6px 0;white-space:pre-wrap}
 .hq-task a{display:inline;width:auto;margin:0;padding:0;border:0;background:none;color:#72f4eb}
 .hq-record p{margin:6px 0}
 .hq-status{display:inline-block;margin-top:6px;border:1px solid #ffb666;color:#ffb666;border-radius:999px;padding:3px 8px;font-size:12px}
