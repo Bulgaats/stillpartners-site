@@ -158,7 +158,7 @@ export function emptyHqSummary(today:string,generatedAt=new Date().toISOString()
    hr:blank('hr','Хүний нөөц','Хүний нөөц',[{href:'/office',label:'Компанийн бүртгэл'},{href:'/office/connections',label:'Холболт'}]),
    ops:blank('ops','Үйл ажиллагаа','Үйл ажиллагаа',[{href:'/operations',label:'Үйл ажиллагаа нээх'},{href:'/office',label:'Өдрийн бүртгэл'}]),
    finance:blank('finance','Санхүү','Санхүү',[{href:'/office/payrun',label:'Төлбөрийн дэлгэц'},{href:'/office/mail?view=invoices',label:'Ирсэн инвойс'},{href:'/office?view=invoices',label:'Харилцагчийн нэхэмжлэх'}]),
-   sales:blank('sales','Борлуулалт','Борлуулалт',[{href:'/office/tenders',label:'Тендер нээх'},{href:'/office',label:'Ажлын хайрцаг'}]),
+   sales:blank('sales','Борлуулалт','Борлуулалт',[{href:'/office/hq',label:'Тендер нээх'},{href:'/office',label:'Ажлын хайрцаг'}]),
    archive:blank('archive','Дундын Архив','Архив',[{href:'/office',label:'Баримт нээх'},{href:'/office/mail',label:'Имэйлийн эх сурвалж'}]),
    audit:blank('audit','Аудит','Аудит',[{href:'/office',label:'Оффис нээх'},{href:'/office/payrun',label:'Төлбөр тулгах'}])
   }

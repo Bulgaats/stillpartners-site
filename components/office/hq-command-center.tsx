@@ -229,7 +229,16 @@ export function HqCommandCenter({initial,pairHash='',harness}:{initial:HqSummary
 
  useEffect(()=>{sceneRef.current?.setSummary(summary);},[summary]);
  useEffect(()=>{sceneRef.current?.setHandoffs(board?.handoffs??[]);},[board]);
- useEffect(()=>{sceneRef.current?.resize();},[panelOpen]);
+ useEffect(()=>{
+  const start=performance.now();
+  let frame=0;
+  const tick=()=>{
+   sceneRef.current?.resize();
+   if(performance.now()-start<480)frame=requestAnimationFrame(tick);
+  };
+  frame=requestAnimationFrame(tick);
+  return()=>cancelAnimationFrame(frame);
+ },[panelOpen,salesBrief]);
 
  useEffect(()=>{
   const onKey=(e:KeyboardEvent)=>{
@@ -255,8 +264,20 @@ export function HqCommandCenter({initial,pairHash='',harness}:{initial:HqSummary
  const rankedTenders=board?rankedSalesTenders(board.work,board.decisions):[];
  const salesRecords=room==='sales'&&active?unrankedSalesRecords(active.records,board?.work??[]):active?.records??[];
  const decide=(id:string,decision:'approved'|'rejected')=>void post({action:'decide_approval',id,decision});
+ const refreshTenders=useCallback(async()=>{
+  if(harness)return;
+  setBusy(true);setError('');
+  try{
+   const res=await fetch('/api/office/tenders',{method:'POST',cache:'no-store'});
+   if(res.status===401){loginNext();return;}
+   if(!res.ok)throw new Error('scan');
+   await refresh(true);
+  }catch{
+   setError('Тендерийн скан шинэчлэгдсэнгүй.');
+  }finally{setBusy(false);}
+ },[harness,loginNext,refresh]);
 
- return <main className={`hq${panelOpen?' panel-open':''}`}>
+ return <main className={`hq${panelOpen?' panel-open':''}${salesBrief?' tender-brief':''}`}>
   <header className="hq-top">
    <div>
     <p className="hq-brand"><strong className="hq-mark">◩</strong> STILL PARTNERS</p>
@@ -342,15 +363,15 @@ export function HqCommandCenter({initial,pairHash='',harness}:{initial:HqSummary
    {room==='sales'&&salesBrief&&<HqTenderBrief items={rankedTenders} busy={busy} onBack={()=>setSalesBrief(false)} onDecide={decide}/>}
    {room&&room!=='ceo'&&active&&!salesBrief&&<>
     <p className="hq-summary">{(room==='sales'?salesRecords:active.records).length?active.summary:active.summary.includes('уншигдсангүй')?active.summary:'Энэ өрөөнд харуулах нээлттэй бүртгэл алга.'}</p>
-    {active.links.map(link=>room==='sales'&&link.href==='/office/tenders'?<button key={link.href+link.label} type="button" className="hq-main" onClick={()=>setSalesBrief(true)}>{link.label}</button>:<Link key={link.href+link.label} href={link.href}>{link.label}</Link>)}
-    {room==='sales'&&<a className="hq-system-link" href="/office/tenders">Хуучин тендерийн жагсаалт</a>}
+    {active.links.map(link=>room==='sales'&&link.label==='Тендер нээх'?<button key={link.href+link.label} type="button" className="hq-main" onClick={()=>setSalesBrief(true)}>{link.label}</button>:<Link key={link.href+link.label} href={link.href}>{link.label}</Link>)}
+    {room==='sales'&&<button type="button" disabled={busy} onClick={()=>void refreshTenders()}>Скан шинэчлэх</button>}
     {active.metrics.length>0&&<div className="hq-metrics">{active.metrics.map(m=><article key={m.label}><small>{m.label}</small><strong>{m.value}</strong></article>)}</div>}
     <small>НЭЭЛТТЭЙ {(room==='sales'?salesRecords:active.records).length}　/　НИЙТ {(room==='sales'?salesRecords:active.records).length}</small>
     {(room==='sales'?salesRecords:active.records).length?(room==='sales'?salesRecords:active.records).map(item=><article className="hq-task" key={item.id}>
      <strong>{item.title}</strong>
      <p>{item.detail}</p>
      {stamp(item.at)&&<small>{stamp(item.at)}</small>}
-     {item.href&&(room==='sales'&&item.href==='/office/tenders'?<button type="button" onClick={()=>setSalesBrief(true)}>Танилцуулга</button>:<Link href={item.href}>Нээх</Link>)}
+     {item.href&&(item.href.startsWith('http')?<a href={item.href} target="_blank" rel="noreferrer">Эх зар нээх</a>:item.href==='/office/hq'?<button type="button" onClick={()=>setSalesBrief(true)}>Танилцуулга</button>:<Link href={item.href}>Нээх</Link>)}
     </article>):<p className="hq-empty">Энэ өрөөнд харуулах нээлттэй бүртгэл алга.</p>}
     {roomAgents.length>0&&roomAgents.map(agent=><article className="hq-record" key={agent.id}><strong>{agent.name}</strong><p>{agent.duty}</p></article>)}
     {room==='audit'&&board?.paired&&<section className="hq-system">

@@ -12,7 +12,7 @@ export function hqTenderHarnessSummary():HqSummary{
  const summary=emptyHqSummary('2026-12-28',AT);
  summary.unavailable=[];
  summary.rooms.sales.summary='Борлуулалтын өрөө.';
- summary.rooms.sales.links=[{href:'/office/tenders',label:'Тендер нээх'},{href:'/office',label:'Ажлын хайрцаг'}];
+ summary.rooms.sales.links=[{href:'/office/hq',label:'Тендер нээх'},{href:'/office',label:'Ажлын хайрцаг'}];
  summary.rooms.sales.records=[{id:'plain-sales',title:'Шинэ ажил шалгах',detail:'Энгийн борлуулалтын ажил',at:AT}];
  return summary;
 }

@@ -28,6 +28,5 @@ export function HqTenderBrief({items,busy,onBack,onDecide}:{items:HqRankedTender
     {item.decision&&<HqDecisionActions id={item.decision.id} busy={busy} onDecide={onDecide}/>}
    </div>
   </article>):<p className="hq-empty">Эрэмбэлсэн тендерийн танилцуулга хараахан нийтлэгдээгүй.</p>}
-  <a className="hq-system-link" href="/office/tenders">Хуучин тендерийн жагсаалт</a>
  </section>;
 }

@@ -299,7 +299,7 @@ export async function loadHqSummary(dbClient?:Awaited<ReturnType<typeof createSe
    title:item.title,
    detail:`${item.organisation} · ${item.kind} · ${item.closing||'Хаах хугацаагүй'}`,
    at:item.lastSeen||tenders.snapshot.scannedAt,
-   href:'/office/tenders'
+   href:item.url
   })),
   ...openWork.slice(0,4).map(row=>({
    id:text(row.id),
@@ -391,7 +391,7 @@ export async function loadHqSummary(dbClient?:Awaited<ReturnType<typeof createSe
     {href:'/office/payrun',label:'Төлбөрийн дэлгэц'},
     {href:'/office/mail',label:'Ажлын имэйл'},
     {href:'/operations',label:'Үйл ажиллагаа'},
-    {href:'/office/tenders',label:'Тендер'},
+    {href:'/office/hq',label:'Тендер'},
     {href:'/office/connections',label:'Холболт'}
    ],
    notes:['Эзэмшигч · Булгаа CEO-гийн дээр.','Шийдвэр, төлбөр, илгээлт одоогийн Оффис хуудсаар хийгдэнэ.']
@@ -450,7 +450,7 @@ export async function loadHqSummary(dbClient?:Awaited<ReturnType<typeof createSe
     {label:'Скан',value:tenders.snapshot.scannedAt?formatPerth(tenders.snapshot.scannedAt):'Скан хийгдээгүй'}
    ],
    records:salesRecords,
-   links:[{href:'/office/tenders',label:'Тендер нээх'},{href:'/office',label:'Ажлын хайрцаг'}],
+   links:[{href:'/office/hq',label:'Тендер нээх'},{href:'/office',label:'Ажлын хайрцаг'}],
    notes:[tenders.note||'Гадаад холбоо барих, тендер илгээх нь эзэмшигчийн зөвшөөрөлтэй.']
   }),
   archive:room({
