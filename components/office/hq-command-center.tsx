@@ -46,6 +46,7 @@ export function HqCommandCenter({initial}:{initial:HqSummary}){
  const [department,setDepartment]=useState<HqCommandTarget>('all');
  const [synthetic,setSynthetic]=useState(false);
  const [commsOpen,setCommsOpen]=useState(false);
+ const [commandOpen,setCommandOpen]=useState(true);
  const [commsDept,setCommsDept]=useState('all');
  const [commsRound,setCommsRound]=useState('all');
 
@@ -151,8 +152,6 @@ export function HqCommandCenter({initial}:{initial:HqSummary}){
  const mode=synthetic?'synthetic_sandbox':capability?.aiMode??'off_cost_protected';
 
  return <main className={`hq${synthetic?' synthetic':''}`}>
-  <canvas ref={canvasRef} className="hq-canvas" aria-label="Still Partners digital office"/>
-  <div ref={labelsRef} className="hq-labels"/>
   <header className="hq-top">
    <div>
     <p className="hq-kicker">STILL PARTNERS · OWNER ABOVE CEO</p>
@@ -166,28 +165,38 @@ export function HqCommandCenter({initial}:{initial:HqSummary}){
    </div>
   </header>
   {synthetic&&<p className="hq-badge">{SYNTHETIC_BADGE} · Synthetic Verification Run · $0 API cost</p>}
-  <form className="hq-command" onSubmit={e=>{e.preventDefault();submitCommand();}}>
-   <label>AI CEO-д даалгавар өгөх
-    <input value={objective} onChange={e=>setObjective(e.target.value)} maxLength={2000} placeholder="Жишээ: баримтын багц бэлдээд клиентэд ноорог хий"/>
-   </label>
-   <div className="hq-command-row">
-    <button type="button" aria-pressed={urgency==='normal'} onClick={()=>setUrgency('normal')}>Энгийн</button>
-    <button type="button" aria-pressed={urgency==='urgent'} onClick={()=>setUrgency('urgent')}>Яаралтай</button>
-    <select value={department} onChange={e=>setDepartment(e.target.value as HqCommandTarget)} aria-label="Target department">
-     <option value="all">AI CEO бүгд</option>
-     <option value="finance">Finance</option>
-     <option value="ops">Operations</option>
-     <option value="hr">HR</option>
-     <option value="sales">Sales/BD</option>
-    </select>
-    <button type="submit" disabled={busy||objective.trim().length<3}>Өгөх</button>
+  <div className="hq-stage">
+   <canvas ref={canvasRef} className="hq-canvas" aria-label="Still Partners digital office"/>
+   <div ref={labelsRef} className="hq-labels"/>
+  </div>
+  {!room&&!overview&&!commsOpen&&<nav className="hq-mobile-rooms" aria-label="HQ rooms">
+   {Object.values(summary.rooms).map(r=><button key={r.id} type="button" onClick={()=>openRoom(r.id)}>{r.short} · {r.count}</button>)}
+  </nav>}
+  <form className={`hq-command${commandOpen?'':' collapsed'}`} onSubmit={e=>{e.preventDefault();submitCommand();}}>
+   <button type="button" className="hq-command-toggle" aria-expanded={commandOpen} onClick={()=>setCommandOpen(v=>!v)}>AI CEO-д даалгавар өгөх {commandOpen?'▾':'▸'}</button>
+   <div className="hq-command-body">
+    <label>AI CEO-д даалгавар өгөх
+     <input value={objective} onChange={e=>setObjective(e.target.value)} maxLength={2000} placeholder="Жишээ: баримтын багц бэлдээд клиентэд ноорог хий"/>
+    </label>
+    <div className="hq-command-row">
+     <button type="button" aria-pressed={urgency==='normal'} onClick={()=>setUrgency('normal')}>Энгийн</button>
+     <button type="button" aria-pressed={urgency==='urgent'} onClick={()=>setUrgency('urgent')}>Яаралтай</button>
+     <select value={department} onChange={e=>setDepartment(e.target.value as HqCommandTarget)} aria-label="Target department">
+      <option value="all">AI CEO бүгд</option>
+      <option value="finance">Finance</option>
+      <option value="ops">Operations</option>
+      <option value="hr">HR</option>
+      <option value="sales">Sales/BD</option>
+     </select>
+     <button type="submit" disabled={busy||objective.trim().length<3}>Өгөх</button>
+    </div>
+    <div className="hq-presets">{PRESETS.map(item=><button key={item.label} type="button" onClick={()=>{setObjective(item.text);setDepartment(item.department);}}>{item.label}</button>)}</div>
+    <div className="hq-command-row">
+     <button type="button" aria-pressed={synthetic} onClick={()=>setSynthetic(v=>!v)}>{synthetic?'Synthetic mode on':'Synthetic Verification Mode'}</button>
+     <button type="button" disabled={busy} onClick={()=>void post({action:'synthetic_cycle',objective:objective||undefined})}>Run Synthetic Level 3 Cycle</button>
+    </div>
+    <ol className="hq-tracker">{TRACKER.map(step=><li key={step.id} className={TRACKER.findIndex(s=>s.id===tracker)>=TRACKER.findIndex(s=>s.id===step.id)?'on':''}>{step.label}</li>)}</ol>
    </div>
-   <div className="hq-presets">{PRESETS.map(item=><button key={item.label} type="button" onClick={()=>{setObjective(item.text);setDepartment(item.department);}}>{item.label}</button>)}</div>
-   <div className="hq-command-row">
-    <button type="button" aria-pressed={synthetic} onClick={()=>setSynthetic(v=>!v)}>{synthetic?'Synthetic mode on':'Synthetic Verification Mode'}</button>
-    <button type="button" disabled={busy} onClick={()=>void post({action:'synthetic_cycle',objective:objective||undefined})}>Run Synthetic Level 3 Cycle</button>
-   </div>
-   <ol className="hq-tracker">{TRACKER.map(step=><li key={step.id} className={TRACKER.findIndex(s=>s.id===tracker)>=TRACKER.findIndex(s=>s.id===step.id)?'on':''}>{step.label}</li>)}</ol>
   </form>
   <p className="hq-live">{capability?.note||`Шууд бүртгэл · ${formatPerth(summary.generatedAt)}`}{note&&capability?` · ${note}`:''}</p>
   {error&&<p className="hq-error" role="alert">{error}</p>}
@@ -195,9 +204,6 @@ export function HqCommandCenter({initial}:{initial:HqSummary}){
    <p>3D office did not load. Choose a room.</p>
    <div className="hq-fallback-grid">{Object.values(summary.rooms).map(r=><button key={r.id} type="button" onClick={()=>openRoom(r.id)}>{r.label} · {r.count}</button>)}</div>
   </section>}
-  {!room&&!overview&&!commsOpen&&<nav className="hq-mobile-rooms" aria-label="HQ rooms">
-   {Object.values(summary.rooms).map(r=><button key={r.id} type="button" onClick={()=>openRoom(r.id)}>{r.short} · {r.count}</button>)}
-  </nav>}
   <div className="hq-controls">
    <button type="button" onClick={goHome}>Төв</button>
    <button type="button" aria-label="Zoom out" onClick={()=>sceneRef.current?.zoomBy(0.85)}>−</button>
