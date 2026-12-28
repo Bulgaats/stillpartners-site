@@ -147,7 +147,7 @@ export function emptyHqSummary(today:string,generatedAt=new Date().toISOString()
   handoffs:HQ_HANDOFFS,
   rooms:{
    owner:blank('owner','Owner View · Executive Desk','Эзэмшигч',[{href:'/office',label:'Office нээх'}]),
-   ceo:blank('ceo','CEO · Захирал','Захирал',[{href:'/office',label:'Office нээх'}]),
+   ceo:blank('ceo','CEO · Захирал','CEO',[{href:'/office',label:'Office нээх'}]),
    hr:blank('hr','Хүний нөөц (HR)','Хүний нөөц',[{href:'/office',label:'Office нээх'}]),
    ops:blank('ops','Үйл ажиллагаа (Ops)','Үйл ажиллагаа',[{href:'/operations',label:'Үйл ажиллагаа нээх'}]),
    finance:blank('finance','Санхүү (Finance)','Санхүү',[{href:'/office/payrun',label:'Төлбөрийн дэлгэц'}]),

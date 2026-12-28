@@ -4,9 +4,10 @@ import Image from "next/image";
 export default async function LoginPage({
   searchParams
 }: {
-  searchParams?: Promise<{ message?: string; reason?: string }>;
+  searchParams?: Promise<{ message?: string; reason?: string; next?: string }>;
 }) {
   const params = await searchParams;
+  const next = params?.next ?? "";
 
   return (
     <main className="flex min-h-dvh items-center justify-center px-5 py-8">
@@ -25,6 +26,7 @@ export default async function LoginPage({
           Project Lead access is assigned per project/day.
         </p>
         <form action={login} className="mt-6 grid gap-4">
+          {next ? <input type="hidden" name="next" value={next} /> : null}
           <label className="grid gap-2 text-sm font-medium text-ink">
             Email
             <input
@@ -63,6 +65,7 @@ export default async function LoginPage({
           </button>
         </form>
         <form action={loginWithGoogle} className="mt-3">
+          {next ? <input type="hidden" name="next" value={next} /> : null}
           <button
             className="w-full rounded-md border border-steel/25 bg-white px-4 py-3 text-sm font-semibold text-ink"
             type="submit"

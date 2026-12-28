@@ -15,7 +15,7 @@ export function hqCapability(env:NodeJS.ProcessEnv=process.env,usage=emptyHqCost
  const missing=[...cloud.missing];
  if(env.OFFICE_CLOUD_ENABLED!=='true')missing.unshift('OFFICE_CLOUD_ENABLED=true');
  if(macAssistant){
-  return {cloudAi:false,macAssistant:true,hostedMail:mail.ready,status:'waiting_mac',missing,aiMode,caps,usage,note:'Cloud AI is off / cost-protected. HQ can collect live Office evidence, run a labeled Synthetic Verification Run, and queue the existing Mac assistant. It will not invent a CEO plan.'};
+  return {cloudAi:false,macAssistant:true,hostedMail:mail.ready,status:'waiting_mac',missing,aiMode,caps,usage,note:'Үүлэн AI унтраалттай / зардал хамгаалагдсан. HQ шууд Office бүртгэл цуглуулж, туршилтын мөчлөг ажиллуулж, Mac туслахыг дараалалд оруулна. CEO төлөвлөгөө зохиохгүй.'};
  }
- return {cloudAi:false,macAssistant:false,hostedMail:mail.ready,status:'needs_configuration',missing,aiMode,caps,usage,note:'AI mode is Off / Cost-Protected. OFFICE_CLOUD_ENABLED defaults to false. Synthetic Verification Run is available for Preview checks. Deterministic rules are not autonomous AI.'};
+ return {cloudAi:false,macAssistant:false,hostedMail:mail.ready,status:'needs_configuration',missing,aiMode,caps,usage,note:'AI горим унтраалттай / зардал хамгаалагдсан. OFFICE_CLOUD_ENABLED анхдагчаар false. Preview шалгалтад туршилтын мөчлөг нээлттэй. Дүрэмт шалгалт нь бие даасан AI биш.'};
 }

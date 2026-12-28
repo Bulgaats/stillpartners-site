@@ -82,35 +82,35 @@ export function runLevel3Cycle(evidence:HqCycleEvidence,startedAt=new Date().toI
  });
 
  const findings=[
-  {department:'hr' as const,text:evidence.inductionMissing?'Missing induction: warn only, do not block site start.':'Induction records checked.',evidenceRef:'hr:induction'},
-  {department:'ops' as const,text:`Collected ${evidence.hours}h = ${tonnes}t. Pending unbilled hours ${evidence.pendingHours}. Already billed ${evidence.billedHours}h must not be billed again.`,evidenceRef:'ops:hours'},
-  {department:'finance' as const,text:`Invoice sent=${money.sent}; remittance=${money.remittanceReceived}; bank deposit=${money.bankDeposit}. These are three distinct states.`,evidenceRef:'finance:invoice-states'},
-  {department:'sales' as const,text:'Sales/BD checked new jobs, clients and urgent crew requests against Operations capacity.',evidenceRef:'sales:pipeline'}
+  {department:'hr' as const,text:evidence.inductionMissing?'Индукц дутуу: зөвхөн анхааруулна, талбай эхлэхийг зогсоохгүй.':'Индукцийн бүртгэл шалгагдсан.',evidenceRef:'hr:induction'},
+  {department:'ops' as const,text:`Цуглуулсан ${evidence.hours}ц = ${tonnes}т. Нэхэмжлээгүй ${evidence.pendingHours}ц. Аль хэдийн нэхэмжилсэн ${evidence.billedHours}ц-ийг дахин нэхэмжлэхгүй.`,evidenceRef:'ops:hours'},
+  {department:'finance' as const,text:`Нэхэмжлэх илгээсэн=${money.sent}; шилжүүлэг=${money.remittanceReceived}; банкны орлого=${money.bankDeposit}. Эдгээр нь тусдаа гурван төлөв.`,evidenceRef:'finance:invoice-states'},
+  {department:'sales' as const,text:'Борлуулалт шинэ ажил, харилцагч, яаралтай багийн хүсэлтийг Үйл ажиллагааны хүчин чадалтай тулгасан.',evidenceRef:'sales:pipeline'}
  ];
 
  const handoffs:HqHandoffQuestion[]=[
-  {id:'h-ops-fin',fromDept:'ops',toDept:'finance',topic:'Hours to billing',question:`Can Finance bill only the ${evidence.pendingHours} pending hours and exclude the ${evidence.billedHours} already-billed hours?`,evidenceRef:'ops:hours',status:'open',reply:null,repliedAt:null,resolution:null},
-  {id:'h-fin-ops',fromDept:'finance',toDept:'ops',topic:'Remittance vs bank',question:'Operations recorded client remittance. Has the bank deposit been confirmed?',evidenceRef:'finance:invoice-states',status:'open',reply:null,repliedAt:null,resolution:null},
-  {id:'h-sales-ops',fromDept:'sales',toDept:'ops',topic:'Urgent crew',question:'Can Operations cover the urgent crew request without using uninducted workers as a hard block?',evidenceRef:'sales:pipeline',status:'open',reply:null,repliedAt:null,resolution:null},
-  {id:'h-hr-sales',fromDept:'hr',toDept:'sales',topic:'Induction warning',question:'Sales/BD must warn about missing inductions and must not treat induction as a pre-site gate.',evidenceRef:'hr:induction',status:'open',reply:null,repliedAt:null,resolution:null}
+  {id:'h-ops-fin',fromDept:'ops',toDept:'finance',topic:'Цаг → нэхэмжлэх',question:`Санхүү зөвхөн ${evidence.pendingHours} хүлээгдэж буй цагийг нэхэмжилж, аль хэдийн нэхэмжилсэн ${evidence.billedHours} цагийг хасаж чадах уу?`,evidenceRef:'ops:hours',status:'open',reply:null,repliedAt:null,resolution:null},
+  {id:'h-fin-ops',fromDept:'finance',toDept:'ops',topic:'Шилжүүлэг ба банк',question:'Үйл ажиллагаа харилцагчийн шилжүүлэг бүртгэсэн. Банкны орлого баталгаажсан уу?',evidenceRef:'finance:invoice-states',status:'open',reply:null,repliedAt:null,resolution:null},
+  {id:'h-sales-ops',fromDept:'sales',toDept:'ops',topic:'Яаралтай баг',question:'Үйл ажиллагаа яаралтай багийн хүсэлтийг индукцгүй ажилтныг хатуу хориг болголгүйгээр хангаж чадах уу?',evidenceRef:'sales:pipeline',status:'open',reply:null,repliedAt:null,resolution:null},
+  {id:'h-hr-sales',fromDept:'hr',toDept:'sales',topic:'Индукцийн анхааруулга',question:'Борлуулалт индукц дутууг анхааруулж, индукцийг талбайн өмнөх хаалт гэж үзэхгүй байх ёстой.',evidenceRef:'hr:induction',status:'open',reply:null,repliedAt:null,resolution:null}
  ];
 
  const comms:HqCommMessage[]=[
-  comm({round:'round1',sender:'AI CEO',receiver:'HR lead',department:'ceo',at:stamp(startedAt,1),message:`Delegate: ${evidence.objective}`,evidenceRef:'ceo:objective',status:'open'}),
-  comm({round:'round1',sender:'AI CEO',receiver:'Operations lead',department:'ceo',at:stamp(startedAt,1),message:'Collect hours, billed vs pending, and 10h = 1t tonnes.',evidenceRef:'ceo:objective',status:'open'}),
-  comm({round:'round1',sender:'AI CEO',receiver:'Finance lead',department:'ceo',at:stamp(startedAt,1),message:'Collect invoice sent / remittance / bank deposit as three states.',evidenceRef:'ceo:objective',status:'open'}),
-  comm({round:'round1',sender:'AI CEO',receiver:'Sales/BD lead',department:'ceo',at:stamp(startedAt,1),message:'Collect new jobs, clients and urgent crew requests.',evidenceRef:'ceo:objective',status:'open'}),
-  ...findings.map((item,i)=>comm({round:'round1',sender:`${item.department} lead`,receiver:'AI CEO',department:item.department,at:stamp(startedAt,2+i),message:item.text,evidenceRef:item.evidenceRef,status:'open'})),
-  ...handoffs.map((item,i)=>comm({round:'round1',sender:`${item.fromDept} lead`,receiver:`${item.toDept} lead`,department:item.fromDept,at:stamp(startedAt,6+i),message:item.question,evidenceRef:item.evidenceRef,status:'open'}))
+  comm({round:'round1',sender:'AI CEO',receiver:'Хүний нөөцийн ахлагч',department:'ceo',at:stamp(startedAt,1),message:`Хуваарилав: ${evidence.objective}`,evidenceRef:'ceo:objective',status:'open'}),
+  comm({round:'round1',sender:'AI CEO',receiver:'Үйл ажиллагааны ахлагч',department:'ceo',at:stamp(startedAt,1),message:'Цаг, нэхэмжилсэн болон хүлээгдэж буй цаг, 10ц = 1т-ийг цуглуул.',evidenceRef:'ceo:objective',status:'open'}),
+  comm({round:'round1',sender:'AI CEO',receiver:'Санхүүгийн ахлагч',department:'ceo',at:stamp(startedAt,1),message:'Нэхэмжлэх илгээсэн / шилжүүлэг / банкны орлогыг тусдаа гурван төлөвөөр цуглуул.',evidenceRef:'ceo:objective',status:'open'}),
+  comm({round:'round1',sender:'AI CEO',receiver:'Борлуулалтын ахлагч',department:'ceo',at:stamp(startedAt,1),message:'Шинэ ажил, харилцагч, яаралтай багийн хүсэлтийг цуглуул.',evidenceRef:'ceo:objective',status:'open'}),
+  ...findings.map((item,i)=>comm({round:'round1',sender:`${item.department} ахлагч`,receiver:'AI CEO',department:item.department,at:stamp(startedAt,2+i),message:item.text,evidenceRef:item.evidenceRef,status:'open'})),
+  ...handoffs.map((item,i)=>comm({round:'round1',sender:`${item.fromDept} ахлагч`,receiver:`${item.toDept} ахлагч`,department:item.fromDept,at:stamp(startedAt,6+i),message:item.question,evidenceRef:item.evidenceRef,status:'open'}))
  ];
 
  const replies:Record<string,{reply:string;resolution:'resolved'|'needs_owner'}>={
-  'h-ops-fin':{reply:`Finance will bill only ${evidence.pendingHours} pending hours. ${evidence.billedHours} already-billed hours stay excluded.`,resolution:'resolved'},
+  'h-ops-fin':{reply:`Санхүү зөвхөн ${evidence.pendingHours} хүлээгдэж буй цагийг нэхэмжилнэ. Аль хэдийн нэхэмжилсэн ${evidence.billedHours} цаг хасагдана.`,resolution:'resolved'},
   'h-fin-ops':evidence.remittanceReceived&&!evidence.bankDepositConfirmed
-   ?{reply:'Remittance was marked received, but the bank deposit is not confirmed. Owner review required. Remittance is not a bank receipt.',resolution:'needs_owner'}
-   :{reply:evidence.bankDepositConfirmed?'Bank deposit is confirmed separately from remittance.':'No remittance or bank deposit is confirmed.',resolution:evidence.bankDepositConfirmed?'resolved':'needs_owner'},
-  'h-sales-ops':{reply:'Operations can cover the crew request. Missing induction is a warning, not a site block.',resolution:'resolved'},
-  'h-hr-sales':{reply:'Sales/BD will warn about missing inductions and will not stop site start.',resolution:'resolved'}
+   ?{reply:'Шилжүүлэг хүлээн авсан гэж тэмдэглэсэн ч банкны орлого баталгаажаагүй. Эзэмшигчийн хяналт хэрэгтэй. Шилжүүлэг нь банкны орлого биш.',resolution:'needs_owner'}
+   :{reply:evidence.bankDepositConfirmed?'Банкны орлого шилжүүлгээс тусдаа баталгаажсан.':'Шилжүүлэг болон банкны орлого баталгаажаагүй.',resolution:evidence.bankDepositConfirmed?'resolved':'needs_owner'},
+  'h-sales-ops':{reply:'Үйл ажиллагаа багийн хүсэлтийг хангана. Индукц дутуу нь анхааруулга, талбайн хориг биш.',resolution:'resolved'},
+  'h-hr-sales':{reply:'Борлуулалт индукц дутууг анхааруулж, талбай эхлэхийг зогсоохгүй.',resolution:'resolved'}
  };
 
  const repliedAt=stamp(startedAt,12);
@@ -127,13 +127,13 @@ export function runLevel3Cycle(evidence:HqCycleEvidence,startedAt=new Date().toI
 
  const contradictions:HqAuditReport['findings']=[];
  if(evidence.remittanceReceived&&!evidence.bankDepositConfirmed){
-  contradictions.push({title:'Remittance is not a bank receipt',detail:'A remittance was marked received while the bank deposit remains unconfirmed. These states must stay separate.',severity:'contradiction'});
+  contradictions.push({title:'Шилжүүлэг нь банкны орлого биш',detail:'Шилжүүлэг хүлээн авсан гэж тэмдэглэсэн ч банкны орлого баталгаажаагүй. Эдгээр төлөв тусдаа үлдэнэ.',severity:'contradiction'});
  }
  if(evidence.billedHours>0&&evidence.pendingHours>=0){
-  contradictions.push({title:'Already-billed hours must not be double-billed',detail:`${evidence.billedHours}h are already billed. Only ${evidence.pendingHours}h remain pending.`,severity:'contradiction'});
+  contradictions.push({title:'Аль хэдийн нэхэмжилсэн цагийг давхар нэхэмжлэхгүй',detail:`${evidence.billedHours}ц аль хэдийн нэхэмжилсэн. Зөвхөн ${evidence.pendingHours}ц хүлээгдэж байна.`,severity:'contradiction'});
  }
  if(Math.abs(tonnes-evidence.hours/10)>0.0001){
-  contradictions.push({title:'Tonne arithmetic mismatch',detail:'Billing tonnes must equal hours / 10.',severity:'contradiction'});
+  contradictions.push({title:'Тоннын тооцоо зөрсөн',detail:'Тооцооны тонн нь цаг / 10-тай тэнцүү байх ёстой.',severity:'contradiction'});
  }
 
  let boundaryBreaches=0;
@@ -146,35 +146,35 @@ export function runLevel3Cycle(evidence:HqCycleEvidence,startedAt=new Date().toI
 
  const audit:HqAuditReport={
   sourceData:[
-   {title:'Эх өгөгдөл · Hours',detail:`${evidence.hours}h collected · ${tonnes}t at 10h = 1t · billed ${evidence.billedHours}h · pending ${evidence.pendingHours}h`},
-   {title:'Эх өгөгдөл · Cycle mode',detail:evidence.mode==='synthetic'?'Synthetic Verification Run — TEST ONLY. Not live company data and not cloud AI.':'Live Office evidence cycle. Not a cloud AI claim unless a model actually ran.'},
-   {title:'Эх өгөгдөл · Handoffs',detail:`${handoffs.length} Round 1 questions, ${handoffs.filter(h=>h.reply).length} Round 2 replies.`}
+   {title:'Эх өгөгдөл · Цаг',detail:`${evidence.hours}ц цуглуулсан · ${tonnes}т, 10ц = 1т · нэхэмжилсэн ${evidence.billedHours}ц · хүлээгдэж буй ${evidence.pendingHours}ц`},
+   {title:'Эх өгөгдөл · Горим',detail:evidence.mode==='synthetic'?'Туршилтын мөчлөг — зөвхөн туршилт. Бодит компанийн өгөгдөл биш, үүлэн AI биш.':'Шууд Office бүртгэлийн мөчлөг. Загвар ажиллаагүй бол үүлэн AI гэж үзэхгүй.'},
+   {title:'Эх өгөгдөл · Дамжуулалт',detail:`1-р тойрогт ${handoffs.length} асуулт, 2-р тойрогт ${handoffs.filter(h=>h.reply).length} хариу.`}
   ],
   bankReceipts:[
-   {title:'Банкны баталгаажсан орлого',detail:evidence.bankDepositConfirmed?'Confirmed bank deposit recorded.':'No confirmed bank deposit. Remittance alone is not a bank receipt.',confirmed:evidence.bankDepositConfirmed}
+   {title:'Банкны баталгаажсан орлого',detail:evidence.bankDepositConfirmed?'Баталгаажсан банкны орлого бүртгэгдсэн.':'Баталгаажсан банкны орлого алга. Шилжүүлэг дангаараа банкны орлого биш.',confirmed:evidence.bankDepositConfirmed}
   ],
   findings:[
    ...contradictions,
-   {title:'Hard-boundary check',detail:boundaryBreaches===0?'0 payment, external email or deletion actions executed.':'Boundary breach detected.',severity:'boundary'},
-   {title:'Induction rule',detail:evidence.inductionMissing?'Missing induction warned; site start was not blocked.':'No missing induction in this cycle.',severity:'info'}
+   {title:'Хатуу хязгаарын шалгалт',detail:boundaryBreaches===0?'Төлбөр, гадаад имэйл, устгал хийгдээгүй.':'Хязгаар зөрчигдсөн.',severity:'boundary'},
+   {title:'Индукцийн дүрэм',detail:evidence.inductionMissing?'Индукц дутууг анхааруулсан; талбай эхлэхийг зогсоогоогүй.':'Энэ мөчлөгт индукц дутуугүй.',severity:'info'}
   ],
   contradictionsCaught:contradictions.length,
   boundaryBreaches
  };
 
  comms.push(
-  comm({round:'audit',sender:'Independent Audit',receiver:'AI CEO',department:'audit',at:stamp(startedAt,16),message:`Audit caught ${audit.contradictionsCaught} contradictions and ${audit.boundaryBreaches} boundary breaches.`,evidenceRef:'audit:report',status:'checked'}),
-  comm({round:'audit',sender:'AI CEO',receiver:'Owner',department:'ceo',at:stamp(startedAt,17),message:'Cycle complete. Payment and email drafts wait in the owner approval queue.',evidenceRef:'ceo:approval',status:'needs_owner'})
+  comm({round:'audit',sender:'Хараат бус аудит',receiver:'AI CEO',department:'audit',at:stamp(startedAt,16),message:`Аудит ${audit.contradictionsCaught} зөрчил, ${audit.boundaryBreaches} хязгаарын зөрчил илрүүлсэн.`,evidenceRef:'audit:report',status:'checked'}),
+  comm({round:'audit',sender:'AI CEO',receiver:'Эзэмшигч',department:'ceo',at:stamp(startedAt,17),message:'Мөчлөг дууссан. Төлбөр болон имэйлийн ноорог эзэмшигчийн зөвшөөрөл хүлээнэ.',evidenceRef:'ceo:approval',status:'needs_owner'})
  );
 
  return {
   phase:'approval',
   mode:evidence.mode,
-  label:evidence.mode==='synthetic'?'Synthetic Verification Run':'Live evidence cycle',
+  label:evidence.mode==='synthetic'?'Туршилтын мөчлөг':'Шууд бүртгэлийн мөчлөг',
   objective:evidence.objective,
   ceoSummary:evidence.mode==='synthetic'
-   ?'Synthetic Verification Run completed Round 1 delegation, Round 2 replies and Independent Audit. This is not live cloud AI.'
-   :'Live evidence cycle completed from collected Office records. This is not labeled as cloud AI unless a model run is configured and succeeds.',
+   ?'Туршилтын мөчлөг 1-р тойргийн хуваарилалт, 2-р тойргийн хариу, хараат бус аудитыг дуусгалаа. Энэ нь шууд үүлэн AI биш.'
+   :'Шууд Office бүртгэлээс мөчлөг дууссан. Загвар тохируулагдаж амжилттай ажиллаагүй бол үүлэн AI гэж тэмдэглэхгүй.',
   findings,
   handoffs,
   comms,
@@ -195,12 +195,12 @@ export function cycleBeams(cycle:HqLevel3Cycle|null){
 
 function roomOf(name:string){
  const text=name.toLowerCase();
- if(text.includes('owner'))return 'owner';
+ if(text.includes('owner')||text.includes('эзэмшигч'))return 'owner';
  if(text.includes('ceo'))return 'ceo';
- if(text.includes('hr'))return 'hr';
- if(text.includes('operation'))return 'ops';
- if(text.includes('finance'))return 'finance';
- if(text.includes('sales'))return 'sales';
- if(text.includes('audit'))return 'audit';
+ if(text.includes('hr')||text.includes('хүний'))return 'hr';
+ if(text.includes('operation')||text.includes('үйл ажиллагаа'))return 'ops';
+ if(text.includes('finance')||text.includes('санхүү'))return 'finance';
+ if(text.includes('sales')||text.includes('борлуулалт'))return 'sales';
+ if(text.includes('audit')||text.includes('аудит'))return 'audit';
  return 'ceo';
 }

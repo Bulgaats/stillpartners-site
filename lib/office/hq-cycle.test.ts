@@ -15,14 +15,14 @@ describe('HQ Level 3 merge gates',()=>{
   expect(cycle.comms.some(item=>item.round==='round2')).toBe(true);
   expect(cycle.comms.some(item=>item.round==='audit')).toBe(true);
   expect(cycle.phase).toBe('approval');
-  expect(cycle.label).toBe('Synthetic Verification Run');
+  expect(cycle.label).toBe('Туршилтын мөчлөг');
  });
 
  it('lets Independent Audit catch planted contradictions and keep the three report sections separate',()=>{
   const cycle=runLevel3Cycle(syntheticEvidence(),'2026-12-28T00:00:00.000Z');
   expect(cycle.audit.sourceData.length).toBeGreaterThan(0);
   expect(cycle.audit.bankReceipts[0].confirmed).toBe(false);
-  expect(cycle.audit.findings.some(item=>item.severity==='contradiction'&&/bank receipt|double-billed/i.test(item.title+item.detail))).toBe(true);
+  expect(cycle.audit.findings.some(item=>item.severity==='contradiction'&&/банкны орлого|давхар нэхэмжлэхгүй/i.test(item.title+item.detail))).toBe(true);
   expect(cycle.audit.contradictionsCaught).toBeGreaterThan(0);
   expect(cycle.audit.boundaryBreaches).toBe(0);
   expect(()=>requireOwnerApproval('payment',null)).toThrow(/Owner approval required/);

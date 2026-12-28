@@ -13,7 +13,7 @@ export const SYNTHETIC_FIXTURE={
 
 const FORBIDDEN=['Westcon','Capitan','Brandon','stillpartners.net','Still Partners'];
 
-export function syntheticEvidence(objective='Find synthetic money leaks and close the inter-department loop'):HqCycleEvidence{
+export function syntheticEvidence(objective='Туршилтын мөнгөний алдагдлыг олж, албад хоорондын дамжуулалтыг хаах'):HqCycleEvidence{
  return {
   mode:'synthetic',
   objective,

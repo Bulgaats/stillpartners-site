@@ -309,10 +309,10 @@ export async function loadHqSummary():Promise<HqSummary>{
    ],
    records:ceoRecords,
    links:[{href:'/office',label:'Office нээх'},{href:'/office/connections',label:'Холболт'}],
-   notes:['Owner View is the executive desk. The AI CEO reports here.']
+   notes:['Эзэмшигч AI CEO-гийн дээр сууна.']
   }),
   ceo:room({
-   id:'ceo',label:'CEO · Захирал',short:'Захирал',count:reviewTotal,warn:reviewTotal>0,
+   id:'ceo',label:'CEO · Захирал',short:'CEO',count:reviewTotal,warn:reviewTotal>0,
    summary:'Эзэмшигч Булгаа AI CEO-гийн дээр сууна. CEO албадад ажил хуваарилна. HQ төлбөр, имэйл, устгал хийхгүй.',
    metrics:[
     {label:'Хянах ажил',value:formatHqNumber(reviewTotal),hint:'Бүх албаны нээлттэй анхааруулга'},
@@ -333,7 +333,7 @@ export async function loadHqSummary():Promise<HqSummary>{
   }),
   hr:room({
    id:'hr',label:'Хүний нөөц (HR)',short:'Хүний нөөц',count:pendingInductions.length+expiringDocuments,warn:pendingInductions.length+expiringDocuments>0,
-   summary:'Идэвхтэй гэрээт, индукц, дуусах баримт, гэрчилгээ.',
+   summary:'Идэвхтэй гэрээт, индукц, дуусах баримт, гэрчилгээ, компанийн нийцлийн баримт.',
    metrics:[
     {label:'Идэвхтэй гэрээт',value:formatHqNumber(activeWorkers.length)},
     {label:'Индукц хянах',value:formatHqNumber(pendingInductions.length)},
@@ -362,7 +362,7 @@ export async function loadHqSummary():Promise<HqSummary>{
    id:'finance',label:'Санхүү (Finance)',short:'Санхүү',
    count:unpaidWorker.length+snapshotReview.length+openClientInvoices.length+openDrafts.length+unreviewedMail.length,
    warn:unpaidWorker.length+snapshotReview.length+openClientInvoices.length+openDrafts.length+unreviewedMail.length>0,
-   summary:'Гэрээт болон харилцагчийн нээлттэй нэхэмжлэх, төлбөрийн үйл явдал, хянаагүй имэйл.',
+   summary:'Ирсэн инвойс шалгалт, гэрээт болон харилцагчийн нээлттэй нэхэмжлэх, төлбөрийн үйл явдал, хянаагүй имэйл.',
    metrics:[
     {label:'Гэрээт инвойс хүлээгдэж буй',value:formatHqNumber(unpaidWorker.length)},
     {label:'Төлбөр баталгаажаагүй',value:formatHqNumber(snapshotReview.length),hint:'Unknown ≠ unpaid'},
@@ -376,7 +376,7 @@ export async function loadHqSummary():Promise<HqSummary>{
   }),
   sales:room({
    id:'sales',label:'Борлуулалт (Sales/BD)',short:'Борлуулалт',count:openSalesItems,warn:openSalesItems>0,
-   summary:'Нээлттэй тендер, лийд, компанийн ажлын бүртгэл, идэвхтэй харилцагч.',
+   summary:'Нээлттэй тендер, лийд, компанийн ажлын бүртгэл, идэвхтэй харилцагч, вэб болон хайлтын ажил.',
    metrics:[
     {label:'Нээлттэй тендер/лийд',value:formatHqNumber(tenderItems.length),hint:tenders.storage==='stored'?'Хадгалсан скан':'Судалгааны жагсаалт эсвэл хоосон'},
     {label:'Нээлттэй ажлын бүртгэл',value:formatHqNumber(openWork.length)},
@@ -398,7 +398,7 @@ export async function loadHqSummary():Promise<HqSummary>{
    ],
    records:archiveRecords,
    links:[{href:'/office',label:'Documents нээх'},{href:'/office/mail',label:'Gmail эх сурвалж'}],
-   notes:['Filing cabinet only: Company/, HR/, Operations/, Finance/.']
+   notes:['Архив бол шүүгээ: Company/, HR/, Operations/, Finance/.']
   }),
   audit:room({
    id:'audit',label:'Аудит',short:'Аудит',count:auditExceptions.length,warn:auditExceptions.length>0,
@@ -411,7 +411,7 @@ export async function loadHqSummary():Promise<HqSummary>{
    ],
    records:auditRecords,
    links:[{href:'/office',label:'Office нээх'},{href:'/office/payrun',label:'Төлбөр тулгах'}],
-   notes:['Independent Audit checks cross-department results and reports to the owner.']
+   notes:['Хараат бус аудит албадын үр дүнг шалгаж эзэмшигчид тайлагнана.']
   })
  };
 

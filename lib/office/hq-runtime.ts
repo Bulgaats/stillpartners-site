@@ -45,7 +45,7 @@ export async function submitOwnerObjective(objective:string,options?:{urgency?:'
  board.capability=capability;
  const objectiveRow:HqObjective={id:objectiveId,text,createdAt,status:'collected',assistantTaskId:null,urgency:options?.urgency??'normal',department:options?.department??'all',tracker:'waiting'};
  board.objectives=[objectiveRow,...board.objectives].slice(0,40);
- const collectTask:HqTask={id:crypto.randomUUID(),department:'ceo',title:'Collect live Office evidence for the owner objective',stage:'collect',status:'done',evidence:`Collected ${summary.generatedAt}. Unavailable: ${summary.unavailable.join(', ')||'none'}.`,createdAt};
+ const collectTask:HqTask={id:crypto.randomUUID(),department:'ceo',title:'Эзэмшигчийн даалгаварт шууд Office бүртгэл цуглуулах',stage:'collect',status:'done',evidence:`Цуглуулсан ${summary.generatedAt}. Дутуу: ${summary.unavailable.join(', ')||'байхгүй'}.`,createdAt};
  board.tasks=[collectTask,...board.tasks].slice(0,80);
 
  if(capability.cloudAi){
@@ -159,8 +159,8 @@ async function applyCycle(evidence:HqCycleEvidence,synthetic:boolean){
  const plan:HqPlan={id:crypto.randomUUID(),objectiveId:objectiveRow.id,source:'none',model:null,createdAt:cycle.finishedAt,summary:cycle.ceoSummary,priorities:cycle.findings.map(item=>item.text),delegations:cycle.findings.filter(item=>item.department!=='audit').map(item=>({department:item.department,task:item.text,evidence:item.evidenceRef})),conflicts:cycle.audit.findings.filter(item=>item.severity==='contradiction').map(item=>item.title),decisionsNeeded:cycle.handoffs.filter(item=>item.resolution==='needs_owner').map(item=>item.reply||item.question),coverage:cycle.label};
  board.plans=[plan,...board.plans].slice(0,40);
  board.handoffs=[...cycle.handoffs.map(item=>({id:item.id,from:item.fromDept,to:item.toDept,item:item.question,verified:item.resolution==='resolved',createdAt:item.repliedAt||cycle.startedAt})),...board.handoffs].slice(0,40);
- const paymentDraft:HqApproval={id:crypto.randomUUID(),action:'payment',target:synthetic?'SYN-PAY-1001':'live-pay-draft',summary:synthetic?'Synthetic payment draft — TEST ONLY. Cannot execute without owner approval.':'Payment draft from live evidence. Cannot execute without owner approval.',status:'pending',requestedAt:cycle.finishedAt,decidedAt:null,decidedBy:null};
- const mailDraft:HqApproval={id:crypto.randomUUID(),action:'external_email',target:synthetic?'SYN-MAIL-1001':'live-mail-draft',summary:synthetic?'Synthetic client email draft — TEST ONLY. Cannot send without owner approval.':'Client email draft. Cannot send without owner approval.',status:'pending',requestedAt:cycle.finishedAt,decidedAt:null,decidedBy:null};
+ const paymentDraft:HqApproval={id:crypto.randomUUID(),action:'payment',target:synthetic?'SYN-PAY-1001':'live-pay-draft',summary:synthetic?'Туршилтын төлбөрийн ноорог. Эзэмшигчийн зөвшөөрөлгүй гүйцэтгэхгүй.':'Шууд бүртгэлээс гарсан төлбөрийн ноорог. Эзэмшигчийн зөвшөөрөлгүй гүйцэтгэхгүй.',status:'pending',requestedAt:cycle.finishedAt,decidedAt:null,decidedBy:null};
+ const mailDraft:HqApproval={id:crypto.randomUUID(),action:'external_email',target:synthetic?'SYN-MAIL-1001':'live-mail-draft',summary:synthetic?'Туршилтын клиент имэйл ноорог. Эзэмшигчийн зөвшөөрөлгүй илгээхгүй.':'Клиент имэйл ноорог. Эзэмшигчийн зөвшөөрөлгүй илгээхгүй.',status:'pending',requestedAt:cycle.finishedAt,decidedAt:null,decidedBy:null};
  board.approvals=[paymentDraft,mailDraft,...board.approvals].slice(0,40);
  board.updatedAt=now();
  const saved=await persist(board);

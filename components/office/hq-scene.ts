@@ -1,88 +1,85 @@
-import {HQ_ROOM_ORDER,type HqRoomId,type HqSummary} from '@/lib/office/hq-types';
-import {cycleBeams,type HqLevel3Cycle} from '@/lib/office/hq-cycle';
+import * as THREE from 'three';
+import type {HqLevel3Cycle} from '@/lib/office/hq-cycle';
+import type {HqRoomId,HqSummary} from '@/lib/office/hq-types';
 
-export type HqSceneState={
- yaw:number;
- pitch:number;
- zoom:number;
- room:HqRoomId|null;
- overview:boolean;
-};
+export type HqSceneRoom=Exclude<HqRoomId,'owner'>;
 
-type Pod={
- id:HqRoomId;
- x:number;
- y:number;
- z:number;
- color:string;
- gold:boolean;
-};
+type PodSpec={id:HqSceneRoom;x:number;z:number;color:number;gold:boolean};
 
-const COLORS:Record<HqRoomId,string>={
- owner:'#f7e7b0',
- ceo:'#f0c14b',
- hr:'#5ee0c5',
- ops:'#4cc3ff',
- finance:'#62d48a',
- sales:'#6aa8ff',
- archive:'#b794f6',
- audit:'#f0a35e'
-};
+const DARK=0x10233a;
+const MID=0x304965;
+const LIGHT=0xc4d7ef;
+const GOLD=0xffc26e;
 
-const RING:HqRoomId[]=['hr','ops','finance','sales','audit'];
+const RING: {id:HqSceneRoom;color:number}[]=[
+ {id:'finance',color:0x60e2ff},
+ {id:'ops',color:0x51c4ff},
+ {id:'sales',color:0x78dfff},
+ {id:'audit',color:0xffb961},
+ {id:'hr',color:0xae9fff}
+];
 
-function pods():Pod[]{
- const list:Pod[]=[
-  {id:'owner',x:0,y:0,z:-8.6,color:COLORS.owner,gold:true},
-  {id:'ceo',x:0,y:0,z:0,color:COLORS.ceo,gold:true}
- ];
- RING.forEach((id,i)=>{
+function pods():PodSpec[]{
+ const list:PodSpec[]=[{id:'ceo',x:0,z:0,color:GOLD,gold:true}];
+ RING.forEach((room,i)=>{
   const a=-Math.PI/2+i*(Math.PI*2/RING.length);
-  list.push({id,x:Math.cos(a)*13.2,y:0,z:Math.sin(a)*11.4,color:COLORS[id],gold:false});
+  list.push({id:room.id,x:13*Math.cos(a),z:12*Math.sin(a),color:room.color,gold:false});
  });
- list.push({id:'archive',x:0,y:0,z:16.8,color:COLORS.archive,gold:false});
  return list;
-}
-
-function clamp(n:number,a:number,b:number){return Math.max(a,Math.min(b,n));}
-function mobileShort(id:HqRoomId){
- return ({owner:'Эзэмшигч',ceo:'Захирал',hr:'HR',ops:'Ops',finance:'Санхүү',sales:'Борлуулалт',archive:'Архив',audit:'Аудит'} as Record<HqRoomId,string>)[id];
 }
 
 export class HqScene{
  readonly canvas:HTMLCanvasElement;
- private ctx:CanvasRenderingContext2D;
+ private renderer:THREE.WebGLRenderer;
+ private scene=new THREE.Scene();
+ private camera=new THREE.PerspectiveCamera(36,1,.1,250);
+ private labels:HTMLElement;
+ private onPick:(id:HqRoomId)=>void;
  private pods=pods();
- private state:HqSceneState={yaw:0.42,pitch:0.92,zoom:1,room:null,overview:false};
- private target={yaw:0.42,pitch:0.92,zoom:1,lookX:0,lookY:0.4,lookZ:0,dist:58};
- private cam={x:0,y:40,z:42,lookX:0,lookY:0.4,lookZ:0};
+ private groups=new Map<HqSceneRoom,THREE.Group>();
+ private robots:{head:THREE.Object3D;arms:THREE.Object3D[]}[]=[];
+ private dots:{mesh:THREE.Object3D;length:number;from:HqSceneRoom;to:HqSceneRoom}[]=[];
+ private globe:THREE.Object3D|null=null;
+ private pins:HTMLButtonElement[]=[];
  private summary:HqSummary|null=null;
  private cycle:HqLevel3Cycle|null=null;
- private raf=0;
- private running=false;
+ private room:HqSceneRoom|null=null;
+ private yaw=0;
+ private pitch=1;
+ private zoom=1;
+ private look=new THREE.Vector3();
+ private goal=new THREE.Vector3();
  private pointer:{id:number;x:number;y:number;yaw:number;pitch:number}|null=null;
  private pinch:number|null=null;
- private onPick:(id:HqRoomId)=>void;
- private labels:HTMLElement;
+ private raf=0;
+ private running=false;
+ private first=true;
  private reduced=false;
+ private raycaster=new THREE.Raycaster();
+ private pointerNdc=new THREE.Vector2();
+ private materials=new Map<string,THREE.Material>();
+ private geos:{box?:THREE.BoxGeometry;ball?:THREE.SphereGeometry}={};
 
  constructor(canvas:HTMLCanvasElement,labels:HTMLElement,onPick:(id:HqRoomId)=>void){
-  const ctx=canvas.getContext('2d');
-  if(!ctx)throw new Error('Canvas unavailable');
   this.canvas=canvas;
-  this.ctx=ctx;
   this.labels=labels;
   this.onPick=onPick;
   this.reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  this.renderer=new THREE.WebGLRenderer({canvas,alpha:true,antialias:true});
+  this.camera.position.set(0,55,32);
+  this.build();
   this.bind();
   this.resize();
-  this.reset();
  }
 
- setSummary(summary:HqSummary){this.summary=summary;this.syncLabels();}
- setCycle(cycle:HqLevel3Cycle|null){this.cycle=cycle;}
+ setSummary(summary:HqSummary){
+  this.summary=summary;
+  this.syncPins();
+ }
 
- getState(){return this.state;}
+ setCycle(cycle:HqLevel3Cycle|null){
+  this.cycle=cycle;
+ }
 
  start(){
   if(this.running)return;
@@ -98,75 +95,255 @@ export class HqScene{
  stop(){
   this.running=false;
   cancelAnimationFrame(this.raf);
+  this.renderer.dispose();
  }
 
  resize(){
-  const dpr=Math.min(window.devicePixelRatio||1,1.7);
-  const w=this.canvas.clientWidth||window.innerWidth;
-  const h=this.canvas.clientHeight||window.innerHeight;
-  this.canvas.width=Math.max(1,Math.floor(w*dpr));
-  this.canvas.height=Math.max(1,Math.floor(h*dpr));
-  this.ctx.setTransform(dpr,0,0,dpr,0,0);
-  if(!this.state.room&&!this.state.overview)this.reset();
+  const parent=this.canvas.parentElement;
+  const w=parent?.clientWidth||this.canvas.clientWidth||window.innerWidth;
+  const h=parent?.clientHeight||this.canvas.clientHeight||window.innerHeight;
+  this.camera.aspect=w/Math.max(1,h);
+  this.camera.updateProjectionMatrix();
+  this.renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.6));
+  this.renderer.setSize(w,h,false);
  }
 
  reset(){
-  const compact=this.canvas.clientWidth<760||this.canvas.clientHeight<420;
-  this.state={yaw:0.42,pitch:compact?1.08:0.92,zoom:1,room:null,overview:false};
-  this.target={yaw:0.42,pitch:compact?1.08:0.92,zoom:1,lookX:0,lookY:0.4,lookZ:compact?0:2.2,dist:compact?(this.canvas.clientHeight<320?50:58):62};
-  this.syncLabels();
+  this.room=null;
+  this.yaw=0;
+  this.pitch=1;
+  this.zoom=1;
+  this.syncPins();
  }
 
- overview(){
-  this.state.room=null;
-  this.state.overview=true;
-  this.target={yaw:0.2,pitch:1.12,zoom:0.82,lookX:0,lookY:0.2,lookZ:0,dist:this.canvas.clientWidth<760?92:72};
-  this.syncLabels();
+ overview(){this.reset();}
+
+ enter(id:HqRoomId){
+  if(id==='owner')return;
+  this.room=id;
+  this.syncPins();
  }
 
  zoomBy(factor:number){
-  this.state.zoom=clamp(this.state.zoom*factor,0.62,2.35);
-  this.target.zoom=this.state.zoom;
+  this.zoom=THREE.MathUtils.clamp(this.zoom*factor,.62,2.4);
  }
 
- enter(id:HqRoomId){
-  const pod=this.pods.find(p=>p.id===id);
-  if(!pod)return;
-  this.state.room=id;
-  this.state.overview=false;
-  this.target.lookX=pod.x;
-  this.target.lookY=1.35;
-  this.target.lookZ=pod.z;
-  this.target.dist=id==='ceo'||id==='owner'?11.5:10.2;
-  this.target.pitch=0.38;
-  this.target.yaw=Math.atan2(pod.x,pod.z+0.001);
-  this.syncLabels();
+ private mat(color:number,basic=false){
+  const key=`${color}:${basic}`;
+  const cached=this.materials.get(key);
+  if(cached)return cached;
+  const material=basic?new THREE.MeshBasicMaterial({color}):new THREE.MeshStandardMaterial({color,metalness:.33,roughness:.42});
+  this.materials.set(key,material);
+  return material;
+ }
+
+ private add(parent:THREE.Object3D,geo:THREE.BufferGeometry,color:number,x:number,y:number,z:number,basic=false){
+  const mesh=new THREE.Mesh(geo,this.mat(color,basic));
+  mesh.position.set(x,y,z);
+  parent.add(mesh);
+  return mesh;
+ }
+
+ private box(parent:THREE.Object3D,color:number,x:number,y:number,z:number,sx:number,sy:number,sz:number,basic=false){
+  const mesh=this.add(parent,this.geos.box??=new THREE.BoxGeometry(),color,x,y,z,basic);
+  mesh.scale.set(sx,sy,sz);
+  return mesh;
+ }
+
+ private ball(parent:THREE.Object3D,color:number,x:number,y:number,z:number,scale:number,basic=false){
+  const mesh=this.add(parent,this.geos.ball??=new THREE.SphereGeometry(1,24,16),color,x,y,z,basic);
+  mesh.scale.setScalar(scale);
+  return mesh;
+ }
+
+ private cyl(parent:THREE.Object3D,color:number,y:number,radius:number,height:number,basic=false){
+  return this.add(parent,new THREE.CylinderGeometry(radius,radius,height,48),color,0,y,0,basic);
+ }
+
+ private torus(parent:THREE.Object3D,color:number,y:number,radius:number,tube=.025){
+  const mesh=this.add(parent,new THREE.TorusGeometry(radius,tube,6,80),color,0,y,0,true);
+  mesh.rotation.x=Math.PI/2;
+  return mesh;
+ }
+
+ private build(){
+  this.scene.add(new THREE.HemisphereLight(0xe2f0ff,0x465a89,2));
+  const key=new THREE.PointLight(0xc3f0ff,3);
+  key.position.set(-6,12,7);
+  this.scene.add(key);
+  const fill=new THREE.PointLight(0x488afe,4);
+  fill.position.set(5,4,-7);
+  this.scene.add(fill);
+  const grid=new THREE.GridHelper(180,120,0x20507a,0x194360);
+  grid.position.y=-1.3;
+  const gridMat=grid.material as THREE.Material;
+  gridMat.transparent=true;
+  gridMat.opacity=.42;
+  this.scene.add(grid);
+  for(const radius of [5,5.1,9.7,16,16.1,19])this.torus(this.scene,0x184964,-1.1,radius);
+
+  this.pods.forEach((pod,index)=>this.buildPod(pod,index));
+  this.buildArchive();
+  this.syncPins();
+ }
+
+ private buildPod(pod:PodSpec,index:number){
+  const group=new THREE.Group();
+  group.position.set(pod.x,0,pod.z);
+  group.userData.room=pod.id;
+  this.scene.add(group);
+  this.groups.set(pod.id,group);
+
+  if(pod.id!=='ceo'){
+   const path=new THREE.Group();
+   this.scene.add(path);
+   path.rotation.y=Math.atan2(pod.x,pod.z);
+   const length=Math.hypot(pod.x,pod.z);
+   this.box(path,DARK,0,-.31,length/2,.42,.17,length);
+   for(const side of [-1,1])this.box(path,pod.color,side*.13,-.2,length/2,.037,.04,length,true);
+   const dot=this.ball(path,0xf7ffff,0,-.14,0,.12,true);
+   this.dots.push({mesh:dot,length,from:'ceo',to:pod.id});
+  }
+
+  this.cyl(group,DARK,-.65,3.47,.8);
+  this.cyl(group,MID,-.23,3.52,.17);
+  this.cyl(group,DARK,-.08,3.32,.18);
+  this.torus(group,pod.color,-.4,3.49,.052);
+  this.torus(group,pod.color,.02,3.23);
+  this.torus(group,MID,.03,2.8);
+
+  for(let i=-5;i<=5;i++){
+   const wall=new THREE.Group();
+   group.add(wall);
+   wall.rotation.y=i*.262;
+   const height=3.1-Math.abs(i)*.24;
+   this.box(wall,MID,0,height/2,-3.09,.795,height,.18);
+   this.box(wall,DARK,0,height/2,-2.98,.71,height-.15,.07);
+   this.box(wall,pod.color,0,height,-3.08,.78,.046,.2,true);
+   this.box(wall,pod.color,.32,height*.48,-2.927,.028,height*.81,.025,true);
+   if(Math.abs(i)>2)for(let k=0;k<5;k++)this.box(wall,0x579a7d,0,.4+k*.19,-2.93,.39,.055,.04,true);
+  }
+
+  for(const side of [-1,1]){
+   this.box(group,MID,side*1.55,.46,.68,.2,.92,.78);
+   this.box(group,pod.color,side*1.55,.65,1.08,.14,.19,.02,true);
+  }
+  this.box(group,MID,0,.97,.7,3.6,.16,1);
+  this.box(group,pod.color,0,.95,1.21,3.55,.044,.03,true);
+  this.box(group,DARK,0,1.08,.6,1.08,.05,.43);
+  for(let i=0;i<3;i++)this.box(group,LIGHT,0,1.116,.47+i*.12,.91,.012,.04);
+
+  for(const side of [-1,1]){
+   const monitor=new THREE.Group();
+   group.add(monitor);
+   monitor.position.set(side*1.19,1.65,.79);
+   monitor.rotation.y=-side*.46;
+   this.box(monitor,MID,0,-.42,0,.09,.49,.12);
+   this.box(monitor,DARK,0,0,0,1.05,.74,.09);
+   this.box(monitor,0x0c49a2,0,0,.053,.97,.65,.02,true);
+   for(let i=0;i<7;i++){
+    const width=.25+.55*Math.abs(Math.sin(i*5+index));
+    this.box(monitor,i%3?pod.color:LIGHT,width/2-.41,.24-i*.08,.07,width,.026,.016,true);
+   }
+  }
+
+  const body=new THREE.Group();
+  group.add(body);
+  body.position.z=-.34;
+  this.cyl(body,MID,.55,.42,1);
+  this.ball(body,LIGHT,0,1.24,0,.52).scale.z=.38;
+  this.ball(body,DARK,0,1.42,.31,.2);
+  this.ball(body,pod.color,0,1.44,.45,.095,true);
+  const head=new THREE.Group();
+  body.add(head);
+  head.position.y=2;
+  this.ball(head,LIGHT,0,0,0,.56).scale.y=.49;
+  this.ball(head,0x071687,0,-.03,.275,.5).scale.set(.505,.35,.32);
+  const arms:THREE.Object3D[]=[];
+  for(const side of [-1,1]){
+   this.ball(head,pod.color,side*.18,-.035,.578,.06,true).scale.y=.099;
+   this.ball(head,MID,side*.527,0,0,.145);
+   const arm=new THREE.Group();
+   body.add(arm);
+   arm.position.set(side*.46,1.45,0);
+   arms.push(arm);
+   this.ball(arm,MID,0,0,0,.156);
+   const hand=this.ball(arm,LIGHT,-side*.08,-.14,.41,.15);
+   hand.scale.z=.46;
+   hand.rotation.x=.32;
+   hand.rotation.y=-side*.19;
+   this.ball(arm,MID,-side*.17,-.28,.83,.125);
+  }
+  this.robots.push({head,arms});
+
+  if(pod.id==='ceo'){
+   this.globe=new THREE.Mesh(new THREE.IcosahedronGeometry(1.05,2),new THREE.MeshBasicMaterial({color:GOLD,wireframe:true,transparent:true,opacity:.48}));
+   group.add(this.globe);
+   this.globe.position.set(0,3.48,-1.05);
+   this.torus(this.globe,GOLD,0,1.32);
+  }
+ }
+
+ private buildArchive(){
+  const cabinet=new THREE.Group();
+  cabinet.position.set(0,0,7.15);
+  cabinet.userData.room='archive';
+  this.scene.add(cabinet);
+  this.groups.set('archive',cabinet);
+  this.box(cabinet,MID,0,.55,0,1.15,1.1,.72);
+  this.box(cabinet,DARK,0,.55,.38,1.02,.98,.08);
+  for(const y of [.28,.55,.82]){
+   this.box(cabinet,0xb794f6,0,y,.43,.86,.08,.03,true);
+   this.box(cabinet,LIGHT,.28,y,.44,.12,.04,.02,true);
+  }
+  this.box(cabinet,0xb794f6,0,1.14,0,1.2,.06,.76,true);
+ }
+
+ private syncPins(){
+  this.labels.replaceChildren();
+  this.pins=[];
+  const rooms:[HqSceneRoom,string][]=[
+   ['ceo',this.summary?.rooms.ceo.short??'CEO'],
+   ...RING.map(room=>[room.id,this.summary?.rooms[room.id].short??room.id] as [HqSceneRoom,string]),
+   ['archive',this.summary?.rooms.archive.short??'Архив']
+  ];
+  for(const [id,label] of rooms){
+   const btn=document.createElement('button');
+   btn.type='button';
+   btn.className='hq-pin'+(this.summary?.rooms[id]?.warn?' warn':'');
+   btn.dataset.room=id;
+   btn.append(document.createTextNode(label));
+   const count=document.createElement('i');
+   count.textContent=String(this.summary?.rooms[id]?.count??0);
+   btn.append(count);
+   btn.addEventListener('click',()=>this.onPick(id));
+   this.labels.append(btn);
+   this.pins.push(btn);
+  }
  }
 
  private bind(){
   const el=this.canvas;
   el.addEventListener('pointerdown',e=>{
    el.setPointerCapture(e.pointerId);
-   this.pointer={id:e.pointerId,x:e.clientX,y:e.clientY,yaw:this.state.yaw,pitch:this.state.pitch};
+   this.pointer={id:e.pointerId,x:e.clientX,y:e.clientY,yaw:this.yaw,pitch:this.pitch};
   });
   el.addEventListener('pointermove',e=>{
    if(!this.pointer||this.pointer.id!==e.pointerId)return;
-   this.state.yaw=this.pointer.yaw-(e.clientX-this.pointer.x)*0.006;
-   this.state.pitch=clamp(this.pointer.pitch+(e.clientY-this.pointer.y)*0.004,0.28,1.42);
-   this.target.yaw=this.state.yaw;
-   this.target.pitch=this.state.pitch;
+   this.yaw=this.pointer.yaw-(e.clientX-this.pointer.x)*.006;
+   this.pitch=THREE.MathUtils.clamp(this.pointer.pitch+(e.clientY-this.pointer.y)*.004,.45,1.48);
   });
   const end=(e:PointerEvent)=>{
    if(!this.pointer||this.pointer.id!==e.pointerId)return;
    const moved=Math.hypot(e.clientX-this.pointer.x,e.clientY-this.pointer.y);
    this.pointer=null;
-   if(moved<8)this.pick(e.clientX,e.clientY);
+   if(moved<7)this.pick(e.clientX,e.clientY);
   };
   el.addEventListener('pointerup',end);
   el.addEventListener('pointercancel',()=>{this.pointer=null;});
   el.addEventListener('wheel',e=>{
    e.preventDefault();
-   this.zoomBy(Math.exp(-e.deltaY*0.001));
+   this.zoomBy(Math.exp(-e.deltaY*.001));
   },{passive:false});
   el.addEventListener('touchstart',e=>{
    if(e.touches.length===2)this.pinch=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);
@@ -183,306 +360,69 @@ export class HqScene{
 
  private pick(clientX:number,clientY:number){
   const rect=this.canvas.getBoundingClientRect();
-  const x=clientX-rect.left,y=clientY-rect.top;
-  let best: {id:HqRoomId;d:number}|null=null;
-  for(const pod of this.pods){
-   const p=this.project(pod.x,1.4,pod.z);
-   if(!p||p.z<0)continue;
-   const d=Math.hypot(p.x-x,p.y-y);
-   const radius=pod.gold?54:46;
-   if(d<radius&&(!best||d<best.d))best={id:pod.id,d};
+  this.pointerNdc.set(((clientX-rect.left)/rect.width)*2-1,-((clientY-rect.top)/rect.height)*2+1);
+  this.raycaster.setFromCamera(this.pointerNdc,this.camera);
+  const hits=this.raycaster.intersectObjects(this.scene.children,true);
+  for(const hit of hits){
+   let obj:THREE.Object3D|null=hit.object;
+   while(obj&&obj.userData.room==null)obj=obj.parent;
+   if(obj?.visible&&obj.userData.room){
+    this.onPick(obj.userData.room as HqRoomId);
+    return;
+   }
   }
-  if(best)this.onPick(best.id);
- }
-
- private project(x:number,y:number,z:number){
-  const w=this.canvas.clientWidth,h=this.canvas.clientHeight;
-  const dx=x-this.cam.lookX,dy=y-this.cam.lookY,dz=z-this.cam.lookZ;
-  const cy=Math.cos(this.state.yaw),sy=Math.sin(this.state.yaw);
-  const cp=Math.cos(this.state.pitch),sp=Math.sin(this.state.pitch);
-  const rx=dx*cy-dz*sy;
-  const rz=dx*sy+dz*cy;
-  const ry=dy*cp-rz*sp;
-  const rz2=dy*sp+rz*cp;
-  const depth=rz2+this.target.dist/this.state.zoom;
-  if(depth<=0.2)return null;
-  const f=Math.min(w,h)*0.92;
-  return {x:w/2+(rx*f)/depth,y:h/2-(ry*f)/depth,z:depth,s:f/depth};
  }
 
  private frame(t:number){
-  const lerp=this.reduced?1:0.085;
-  this.state.yaw+=(this.target.yaw-this.state.yaw)*lerp;
-  this.state.pitch+=(this.target.pitch-this.state.pitch)*lerp;
-  this.state.zoom+=(this.target.zoom-this.state.zoom)*lerp;
-  this.cam.lookX+=(this.target.lookX-this.cam.lookX)*lerp;
-  this.cam.lookY+=(this.target.lookY-this.cam.lookY)*lerp;
-  this.cam.lookZ+=(this.target.lookZ-this.cam.lookZ)*lerp;
-  this.draw(t/1000);
-  this.placeLabels();
- }
-
- private draw(time:number){
-  const ctx=this.ctx,w=this.canvas.clientWidth,h=this.canvas.clientHeight;
-  ctx.clearRect(0,0,w,h);
-  const bg=ctx.createRadialGradient(w*0.5,h*0.42,40,w*0.5,h*0.5,Math.max(w,h)*0.72);
-  bg.addColorStop(0,'#123056');
-  bg.addColorStop(0.55,'#071526');
-  bg.addColorStop(1,'#040b14');
-  ctx.fillStyle=bg;
-  ctx.fillRect(0,0,w,h);
-  this.drawGrid();
-  this.drawRing(17.6,'#1d4f78');
-  this.drawRing(16.2,'#2a6ea0');
-  this.drawRing(8.4,'#163a5c');
-  this.drawSpokes();
-  this.drawHandoffs(time);
-  this.drawCycleBeams(time);
-  const ordered=[...this.pods].sort((a,b)=>(this.project(b.x,0,b.z)?.z??0)-(this.project(a.x,0,a.z)?.z??0));
-  for(const pod of ordered)this.drawPod(pod,time);
- }
-
- private drawGrid(){
-  const ctx=this.ctx;
-  ctx.strokeStyle='rgba(70,140,190,0.16)';
-  ctx.lineWidth=1;
-  for(let i=-24;i<=24;i+=2){
-   this.line(-24,-0.9,i,24,-0.9,i);
-   this.line(i,-0.9,-24,i,-0.9,24);
-  }
- }
-
- private drawRing(radius:number,color:string){
-  const ctx=this.ctx;
-  ctx.beginPath();
-  for(let i=0;i<=64;i++){
-   const a=i/64*Math.PI*2;
-   const p=this.project(Math.cos(a)*radius,-0.35,Math.sin(a)*radius);
-   if(!p)continue;
-   if(i===0)ctx.moveTo(p.x,p.y);else ctx.lineTo(p.x,p.y);
-  }
-  ctx.strokeStyle=color;
-  ctx.lineWidth=1.4;
-  ctx.stroke();
- }
-
- private drawCycleBeams(time:number){
-  const beams=cycleBeams(this.cycle);
-  for(const [i,beam] of beams.entries()){
-   const from=this.pods.find(p=>p.id===beam.from),to=this.pods.find(p=>p.id===beam.to);
-   if(!from||!to)continue;
-   const a=this.project(from.x,0.35,from.z),b=this.project(to.x,0.35,to.z);
-   if(!a||!b)continue;
-   const color=beam.round==='audit'?'#f0a35e':beam.round==='round2'?'#62d48a':'#7ec8ff';
-   this.ctx.strokeStyle=color+'cc';
-   this.ctx.lineWidth=2.2;
-   this.ctx.beginPath();
-   this.ctx.moveTo(a.x,a.y);
-   this.ctx.lineTo(b.x,b.y);
-   this.ctx.stroke();
-   const u=this.reduced?0.5:((time*0.42+i*0.11)%1);
-   this.ctx.fillStyle='#ffffff';
-   this.ctx.beginPath();
-   this.ctx.arc(a.x+(b.x-a.x)*u,a.y+(b.y-a.y)*u,3.4,0,Math.PI*2);
-   this.ctx.fill();
-  }
- }
-
- private drawSpokes(){
-  const ceo=this.pods.find(p=>p.id==='ceo')!;
-  for(const pod of this.pods.filter(p=>p.id!=='ceo')){
-   const a=this.project(ceo.x,0.05,ceo.z),b=this.project(pod.x,0.05,pod.z);
-   if(!a||!b)continue;
-   this.ctx.strokeStyle='rgba(90,170,220,0.28)';
-   this.ctx.lineWidth=1.2;
-   this.ctx.beginPath();
-   this.ctx.moveTo(a.x,a.y);
-   this.ctx.lineTo(b.x,b.y);
-   this.ctx.stroke();
-  }
- }
-
- private drawHandoffs(time:number){
-  if(!this.summary)return;
-  for(const [i,link] of this.summary.handoffs.entries()){
-   const from=this.pods.find(p=>p.id===link.from),to=this.pods.find(p=>p.id===link.to);
-   if(!from||!to)continue;
-   const a=this.project(from.x,0.15,from.z),b=this.project(to.x,0.15,to.z);
-   if(!a||!b)continue;
-   this.ctx.strokeStyle=COLORS[link.from]+'99';
-   this.ctx.lineWidth=1.6;
-   this.ctx.beginPath();
-   this.ctx.moveTo(a.x,a.y);
-   this.ctx.lineTo(b.x,b.y);
-   this.ctx.stroke();
-   const u=this.reduced?0.5:((time*0.28+i*0.17)%1);
-   const px=a.x+(b.x-a.x)*u,py=a.y+(b.y-a.y)*u;
-   this.ctx.fillStyle='#f4fbff';
-   this.ctx.beginPath();
-   this.ctx.arc(px,py,3.1,0,Math.PI*2);
-   this.ctx.fill();
-  }
- }
-
- private drawPod(pod:Pod,time:number){
-  const base=this.project(pod.x,0,pod.z);
-  if(!base)return;
-  const r=(pod.gold?3.35:2.7)*base.s;
-  const ctx=this.ctx;
-  ctx.save();
-  ctx.shadowColor=pod.color;
-  ctx.shadowBlur=pod.gold?30:18;
-  ctx.fillStyle=pod.gold?'#1a160c':'#081624';
-  ctx.beginPath();
-  ctx.ellipse(base.x,base.y+r*0.08,r*1.18,r*0.46,0,0,Math.PI*2);
-  ctx.fill();
-  ctx.strokeStyle=pod.color;
-  ctx.lineWidth=pod.gold?3.2:2.2;
-  for(const scale of [1.18,1.02,0.86]){
-   ctx.beginPath();
-   ctx.ellipse(base.x,base.y,r*scale,r*0.4*scale,0,0,Math.PI*2);
-   ctx.stroke();
-  }
-  ctx.shadowBlur=0;
-  ctx.fillStyle='#0c2238';
-  ctx.beginPath();
-  ctx.ellipse(base.x,base.y-r*0.08,r*0.78,r*0.28,0,0,Math.PI*2);
-  ctx.fill();
-  if(pod.id==='archive')this.drawCabinets(base,r);
-  else if(this.state.room===pod.id)this.drawTeam(pod,base,r,time);
-  else{
-   this.drawDesk(pod,base,r);
-   this.drawRobot(pod,base,r,time);
-  }
-  if(pod.id==='owner')this.drawOwner(base,r,time);
-  if(this.cycle&&pod.id!=='archive'){
-   ctx.fillStyle=this.cycle.phase==='approval'?'#f0c14b':'#62d48a';
-   ctx.beginPath();
-   ctx.arc(base.x+r*0.7,base.y-r*0.7,4,0,Math.PI*2);
-   ctx.fill();
-  }
-  ctx.restore();
- }
-
- private drawOwner(base:{x:number;y:number},r:number,time:number){
-  const ctx=this.ctx;
-  const bob=this.reduced?0:Math.sin(time*1.2)*1.4;
-  ctx.fillStyle='#f7e7b0';
-  ctx.beginPath();
-  ctx.ellipse(base.x,base.y-r*1.15+bob,r*0.16,r*0.14,0,0,Math.PI*2);
-  ctx.fill();
-  ctx.fillStyle='#f0c14b';
-  ctx.fillRect(base.x-r*0.12,base.y-r*0.98+bob,r*0.24,r*0.16);
- }
-
- private drawCabinets(base:{x:number;y:number},r:number){
-  const ctx=this.ctx;
-  for(const [i,label] of ['Co','HR','Op','Fi'].entries()){
-   const x=base.x-r*0.54+i*r*0.36;
-   ctx.fillStyle='#1a1430';
-   ctx.fillRect(x,base.y-r*0.62,r*0.3,r*0.5);
-   ctx.strokeStyle='#b794f6';
-   ctx.strokeRect(x,base.y-r*0.62,r*0.3,r*0.5);
-   ctx.fillStyle='#d7c6ff';
-   ctx.font='10px Arial';
-   ctx.fillText(label,x+4,base.y-r*0.34);
-  }
- }
-
- private drawTeam(pod:Pod,base:{x:number;y:number},r:number,time:number){
-  const roles=pod.id==='owner'?['Owner']:pod.id==='ceo'?['CEO']:pod.id==='audit'?['Lead','Collect','Verify']:['Lead','Collect','Prepare','Verify'];
-  roles.forEach((role,i)=>{
-   const x=base.x+(i-(roles.length-1)/2)*r*0.42;
-   this.drawDesk(pod,{x,y:base.y},r*0.72);
-   this.drawRobot(pod,{x,y:base.y},r*0.72,time+i);
-   this.ctx.fillStyle='#c5d7e8';
-   this.ctx.font='10px Arial';
-   this.ctx.fillText(role,x-14,base.y+r*0.28);
+  const time=t/1000;
+  this.robots.forEach(({head,arms},i)=>{
+   head.rotation.y=Math.sin(time*1.3+i)*.32;
+   head.rotation.x=.11+Math.sin(time*3+i)*.06;
+   arms.forEach((arm,j)=>{arm.rotation.x=.055*Math.sin(time*9+j*Math.PI+i);});
   });
- }
+  const active=new Set((this.cycle?.handoffs??[]).flatMap(item=>[item.fromDept,item.toDept]));
+  this.dots.forEach((dot,i)=>{
+   const live=!this.cycle||active.has(dot.to as 'hr'|'ops'|'finance'|'sales'|'audit')||dot.from==='ceo';
+   const speed=live?.42:.18;
+   dot.mesh.position.z=3.6+(dot.length-7.2)*((time*speed+i*.23)%1);
+   dot.mesh.visible=live||!this.cycle;
+  });
+  if(this.globe)this.globe.rotation.y=time*.34;
 
- private drawDesk(pod:Pod,base:{x:number;y:number},r:number){
-  const ctx=this.ctx;
-  ctx.fillStyle='#16324c';
-  ctx.fillRect(base.x-r*0.42,base.y-r*0.18,r*0.84,r*0.16);
-  ctx.fillStyle=pod.color;
-  ctx.fillRect(base.x-r*0.42,base.y-r*0.2,r*0.84,2);
-  for(const side of [-1,1]){
-   ctx.fillStyle='#0a1828';
-   ctx.fillRect(base.x+side*r*0.28-r*0.12,base.y-r*0.46,r*0.24,r*0.22);
-   ctx.fillStyle=pod.color+'cc';
-   ctx.fillRect(base.x+side*r*0.28-r*0.1,base.y-r*0.43,r*0.2,r*0.16);
+  const mobile=window.innerWidth<=720;
+  const entered=Boolean(this.room);
+  const dist=(entered?(mobile?11.2:12.8):Math.max(60,59/this.camera.aspect))/this.zoom;
+  const pitch=entered?.34:this.pitch;
+  const target=this.room?this.groups.get(this.room):null;
+  this.goal.set(target?.position.x??0,entered?(mobile?.85:1.95):.5,target?.position.z??0);
+  const next=new THREE.Vector3(Math.sin(this.yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(this.yaw)*Math.cos(pitch)).multiplyScalar(dist).add(this.goal);
+  if(entered&&!mobile){
+   const shift=dist*.18;
+   this.goal.x+=shift*Math.cos(this.yaw);
+   next.x+=shift*Math.cos(this.yaw);
+   this.goal.z-=shift*Math.sin(this.yaw);
+   next.z-=shift*Math.sin(this.yaw);
   }
- }
+  const lerp=this.first||this.reduced?1:.087;
+  this.first=false;
+  this.camera.position.lerp(next,lerp);
+  this.look.lerp(this.goal,lerp);
+  this.camera.lookAt(this.look);
+  this.camera.updateMatrixWorld();
 
- private drawRobot(pod:Pod,base:{x:number;y:number},r:number,time:number){
-  const ctx=this.ctx;
-  const bob=this.reduced?0:Math.sin(time*1.6+pod.x)*2.2;
-  const x=base.x,y=base.y-r*0.52+bob;
-  ctx.fillStyle='#d5e4f2';
-  ctx.beginPath();
-  ctx.ellipse(x,y,r*0.2,r*0.18,0,0,Math.PI*2);
-  ctx.fill();
-  ctx.fillStyle='#102033';
-  ctx.beginPath();
-  ctx.ellipse(x,y+1,r*0.15,r*0.11,0,0,Math.PI*2);
-  ctx.fill();
-  ctx.fillStyle=pod.color;
-  ctx.beginPath();
-  ctx.arc(x-r*0.055,y,2.2,0,Math.PI*2);
-  ctx.arc(x+r*0.055,y,2.2,0,Math.PI*2);
-  ctx.fill();
-  ctx.fillStyle='#9fb6cc';
-  ctx.fillRect(x-r*0.14,y+r*0.16,r*0.28,r*0.2);
-  ctx.fillStyle=pod.color;
-  ctx.fillRect(x-r*0.18,y+r*0.38,r*0.36,3);
- }
+  this.pins.forEach(pin=>{
+   const id=pin.dataset.room as HqSceneRoom;
+   const group=this.groups.get(id);
+   if(!group)return;
+   const pos=group.position.clone();
+   pos.y=id==='ceo'?4.9:id==='archive'?1.7:3.45;
+   pos.project(this.camera);
+   pin.hidden=entered||pos.z>1||pos.z<0;
+   pin.style.left=`${(pos.x+1)*50}%`;
+   pin.style.top=`${(1-pos.y)*50}%`;
+  });
 
- private line(x1:number,y1:number,z1:number,x2:number,y2:number,z2:number){
-  const a=this.project(x1,y1,z1),b=this.project(x2,y2,z2);
-  if(!a||!b)return;
-  this.ctx.beginPath();
-  this.ctx.moveTo(a.x,a.y);
-  this.ctx.lineTo(b.x,b.y);
-  this.ctx.stroke();
- }
-
- private syncLabels(){
-  this.labels.replaceChildren();
-  for(const id of HQ_ROOM_ORDER){
-   const btn=document.createElement('button');
-   btn.type='button';
-   btn.className='hq-pin'+(id==='ceo'?' gold':'');
-   btn.dataset.room=id;
-   btn.addEventListener('click',()=>this.onPick(id));
-   const name=document.createElement('span');
-   name.className='hq-pin-name';
-   const count=document.createElement('i');
-   btn.append(name,count);
-   this.labels.append(btn);
-  }
-  this.placeLabels();
- }
-
- private placeLabels(){
-  const hide=Boolean(this.state.room);
-  for(const btn of Array.from(this.labels.querySelectorAll<HTMLButtonElement>('.hq-pin'))){
-   const id=btn.dataset.room as HqRoomId;
-   const pod=this.pods.find(p=>p.id===id);
-   const room=this.summary?.rooms[id];
-   if(!pod||!room){btn.hidden=true;continue;}
-   const p=this.project(pod.x,pod.gold?3.3:2.8,pod.z);
-   btn.hidden=hide||!p||p.z<0;
-   if(!p)continue;
-   btn.style.left=`${p.x}px`;
-   btn.style.top=`${p.y}px`;
-   btn.style.setProperty('--pin',pod.color);
-   const name=btn.querySelector('.hq-pin-name');
-   const count=btn.querySelector('i');
-   if(name)name.textContent=this.canvas.clientWidth<760?mobileShort(id):room.short;
-   if(count)count.textContent=String(room.count);
-   btn.classList.toggle('warn',room.warn);
-   btn.setAttribute('aria-label',`${room.label} · ${room.count}`);
-  }
+  for(const group of this.groups.values())group.visible=true;
+  this.renderer.render(this.scene,this.camera);
  }
 }
