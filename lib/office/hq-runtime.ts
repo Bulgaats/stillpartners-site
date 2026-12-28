@@ -4,13 +4,14 @@ import {createServiceRoleSupabaseClient} from '@/lib/supabase/server';
 import {hqCapability} from './hq-capability';
 import {loadHqBoard,loadHqMeta,readHqItem,saveHqItem,saveHqMeta,webhookSecretFromMeta,HqStorageError} from './hq-store';
 import {decideOwnerDecision,emptyHqBoard,findDecision,isHqTimestamp,type HqAuditFinding,type HqBoard,type HqCommEntry,type HqHandoffRecord,type HqOwnerDecision,type HqOwnerTask,type HqPublishedWork,type HqTaskStatus} from './hq-board';
+import {mergeHqPublished} from './hq-merge';
 import {isProtectedAction,type HqProtectedAction} from './hq-rules';
 import {postHqWebhook} from './hq-webhook';
 import {getPerthIsoDate} from '@/lib/operations/dates';
 
 function now(){return new Date().toISOString();}
 
-async function notify(type:'task'|'decision',id:string){
+export async function notifyHqWake(type:'task'|'decision',id:string){
  try{
   const meta=await loadHqMeta();
   const secret=webhookSecretFromMeta(meta);
@@ -21,27 +22,10 @@ async function notify(type:'task'|'decision',id:string){
  }
 }
 
-function mergePublished(summary:Awaited<ReturnType<typeof loadHqSummary>>,board:HqBoard){
- for(const item of board.work){
-  const room=summary.rooms[item.department];
-  if(!room||item.status==='done')continue;
-  room.records=[{id:item.id,title:item.title,detail:item.detail,at:item.at,href:undefined},...room.records];
-  room.count=room.records.length;
-  room.warn=true;
- }
- for(const finding of board.audit.filter(item=>!item.resolved)){
-  summary.rooms.audit.records=[{id:finding.id,title:finding.title,detail:finding.detail,at:finding.at},...summary.rooms.audit.records];
- }
- summary.rooms.audit.count=summary.rooms.audit.records.length;
- summary.rooms.ceo.count=board.tasks.filter(item=>item.status!=='done').length+board.decisions.filter(item=>item.status==='pending').length+board.work.filter(item=>item.status!=='done').length;
- summary.rooms.ceo.warn=summary.rooms.ceo.count>0;
- return summary;
-}
-
 export async function readHqOffice(){
  const [summary,loaded]=await Promise.all([loadHqSummary(),loadHqBoard()]);
  const board={...loaded.board,capability:hqCapability(process.env,loaded.board.capability.usage)};
- return {summary:mergePublished(summary,board),board,storage:loaded.storage,note:'Шууд бүртгэл. Туршилтын өгөгдөл энд хадгалагдахгүй.'};
+ return {summary:mergeHqPublished(summary,board),liveSummary:summary,board,storage:loaded.storage,note:'Шууд бүртгэл. Туршилтын өгөгдөл энд хадгалагдахгүй.'};
 }
 
 export async function readHqBoardOnly(){
@@ -76,7 +60,6 @@ export async function submitOwnerTask(text:string,options?:{urgency?:'normal'|'u
   claimedAt:null
  };
  await saveHqItem('tasks',task);
- await notify('task',task.id);
  return readHqOffice();
 }
 
@@ -88,7 +71,6 @@ export async function replyOwnerTask(id:string,reply:string){
  if(current.status!=='needs_owner')throw new Error('Энэ даалгавар хариу хүлээхгүй байна.');
  const next:HqOwnerTask={...current,ownerReply:text,status:'queued',updatedAt:now(),claimedAt:null};
  await saveHqItem('tasks',next);
- await notify('task',id);
  return readHqOffice();
 }
 
@@ -98,7 +80,6 @@ export async function decideHqApproval(id:string,decision:'approved'|'rejected',
  if(current.status!=='pending')return readHqOffice();
  const next=decideOwnerDecision({...emptyHqBoard(hqCapability()),decisions:[current],approvals:[current]},id,decision,ownerId).decisions[0];
  await saveHqItem('decisions',next);
- await notify('decision',id);
  return readHqOffice();
 }
 
@@ -115,7 +96,7 @@ export async function updateHqTask(id:string,status:HqTaskStatus,result:string|n
  const current=await readHqItem<HqOwnerTask>('tasks',id);
  if(!current)throw new Error('Task not found.');
  if(!['queued','in_progress','needs_owner','done','failed'].includes(status))throw new Error('Invalid task status.');
- const next:HqOwnerTask={...current,status,result:result==null?current.result:result.slice(0,4000),updatedAt:now()};
+ const next:HqOwnerTask={...current,status,result:result==null?current.result:result.slice(0,4000),ownerReply:status==='needs_owner'?null:current.ownerReply,updatedAt:now()};
  await saveHqItem('tasks',next);
  return next;
 }

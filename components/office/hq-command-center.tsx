@@ -4,9 +4,10 @@ import Link from 'next/link';
 import {formatPerth,type HqRoomId,type HqSummary} from '@/lib/office/hq-types';
 import {agentsFor} from '@/lib/office/hq-org';
 import {hqCeoListedItems,taskStatusLabel,type HqBoard,type HqCommandTarget,type HqCommandUrgency} from '@/lib/office/hq-board';
+import {mergeHqPublished} from '@/lib/office/hq-merge';
 import {HqScene} from './hq-scene';
 
-type OfficeState={summary:HqSummary;board:HqBoard;storage:string;note?:string};
+type OfficeState={summary:HqSummary;liveSummary?:HqSummary;board:HqBoard;storage:string;note?:string};
 type PanelMode='closed'|'all'|HqRoomId;
 
 const PRESETS=[
@@ -37,8 +38,10 @@ export function HqCommandCenter({initial,pairHash=''}:{initial:HqSummary;pairHas
  const [replyDraft,setReplyDraft]=useState<Record<string,string>>({});
  const [revokeAsk,setRevokeAsk]=useState(false);
  const requestIdRef=useRef<string|null>(null);
+ const submittedTextRef=useRef('');
  const refreshLock=useRef(false);
  const lastSummaryAt=useRef(0);
+ const liveSummaryRef=useRef(initial);
 
  const room=panel!=='closed'&&panel!=='all'?panel:null;
  const panelOpen=panel!=='closed';
@@ -62,23 +65,23 @@ export function HqCommandCenter({initial,pairHash=''}:{initial:HqSummary;pairHas
   requestAnimationFrame(()=>sceneRef.current?.resize());
  },[]);
 
- const applyOffice=useCallback((next:OfficeState)=>{
-  if(next.summary)setSummary(next.summary);
-  if(next.board){
-   setBoard(next.board);
-   const view=next.summary;
-   if(view){
-    const listed=hqCeoListedItems(next.board);
-    view.rooms.ceo.count=listed.pending.length+listed.active.length;
-    view.rooms.ceo.warn=view.rooms.ceo.count>0;
-    setSummary(view);
-    sceneRef.current?.setSummary(view);
-   }
-   sceneRef.current?.setHandoffs(next.board.handoffs??[]);
-  }else if(next.summary){
-   setSummary(next.summary);
-  }
+ const applyBoard=useCallback((nextBoard:HqBoard,live:HqSummary)=>{
+  const view=mergeHqPublished(live,nextBoard);
+  setBoard(nextBoard);
+  setSummary(view);
+  sceneRef.current?.setSummary(view);
+  sceneRef.current?.setHandoffs(nextBoard.handoffs??[]);
  },[]);
+
+ const applyOffice=useCallback((next:OfficeState)=>{
+  if(next.liveSummary)liveSummaryRef.current=next.liveSummary;
+  else if(next.summary&&!next.board)liveSummaryRef.current=next.summary;
+  if(next.board)applyBoard(next.board,liveSummaryRef.current);
+  else if(next.summary){
+   setSummary(next.summary);
+   sceneRef.current?.setSummary(next.summary);
+  }
+ },[applyBoard]);
 
  const loginNext=useCallback(()=>{
   const next=pairHash?`/office/hq?pair=${pairHash}`:'/office/hq';
@@ -95,8 +98,7 @@ export function HqCommandCenter({initial,pairHash=''}:{initial:HqSummary;pairHas
    if(!res.ok)throw new Error('load');
    const data=await res.json() as OfficeState;
    if(boardOnly&&data.board){
-    setBoard(data.board);
-    sceneRef.current?.setHandoffs(data.board.handoffs??[]);
+    applyBoard(data.board,liveSummaryRef.current);
    }else{
     applyOffice(data);
     lastSummaryAt.current=Date.now();
@@ -107,7 +109,7 @@ export function HqCommandCenter({initial,pairHash=''}:{initial:HqSummary;pairHas
    refreshLock.current=false;
    if(!quiet)setBusy(false);
   }
- },[applyOffice,loginNext]);
+ },[applyBoard,applyOffice,loginNext]);
 
  const post=useCallback(async(body:Record<string,unknown>)=>{
   setBusy(true);setError('');
@@ -125,7 +127,8 @@ export function HqCommandCenter({initial,pairHash=''}:{initial:HqSummary;pairHas
 
  const submitCommand=useCallback(async()=>{
   if(objective.trim().length<3||busy)return;
-  if(!requestIdRef.current)requestIdRef.current=crypto.randomUUID();
+  if(!requestIdRef.current||submittedTextRef.current!==objective)requestIdRef.current=crypto.randomUUID();
+  submittedTextRef.current=objective;
   setBusy(true);setError('');setSubmitted(false);
   try{
    const res=await fetch('/api/office/hq/office',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action:'objective',objective,urgency,department,requestId:requestIdRef.current})});
@@ -136,6 +139,7 @@ export function HqCommandCenter({initial,pairHash=''}:{initial:HqSummary;pairHas
    setSubmitted(true);
    setObjective('');
    requestIdRef.current=null;
+   submittedTextRef.current='';
   }catch(err){
    setError(err instanceof Error?err.message:'Даалгавар хадгалагдсангүй.');
   }finally{setBusy(false);}
@@ -164,6 +168,11 @@ export function HqCommandCenter({initial,pairHash=''}:{initial:HqSummary;pairHas
  },[refresh]);
 
  useEffect(()=>{void refresh();},[refresh]);
+ useEffect(()=>{
+  if(pairState!=='done')return;
+  const timer=window.setTimeout(()=>setPairState('idle'),4000);
+  return()=>window.clearTimeout(timer);
+ },[pairState]);
  useEffect(()=>{
   const tick=()=>{
    if(document.visibilityState!=='visible')return;
@@ -271,7 +280,7 @@ export function HqCommandCenter({initial,pairHash=''}:{initial:HqSummary;pairHas
    {showBusiness&&<>
     <h3>Даалгавар өгөх</h3>
     <form onSubmit={e=>{e.preventDefault();submitCommand();}}>
-     <input value={objective} onChange={e=>setObjective(e.target.value)} maxLength={2000} placeholder="AI CEO-д даалгавар бичих"/>
+     <input value={objective} onChange={e=>{const next=e.target.value;setObjective(next);if(requestIdRef.current&&next!==submittedTextRef.current)requestIdRef.current=null;}} maxLength={2000} placeholder="AI CEO-д даалгавар бичих"/>
      <div className="hq-command-row">
       <button type="button" aria-pressed={urgency==='normal'} onClick={()=>setUrgency('normal')}>Энгийн</button>
       <button type="button" aria-pressed={urgency==='urgent'} onClick={()=>setUrgency('urgent')}>Яаралтай</button>
@@ -283,7 +292,7 @@ export function HqCommandCenter({initial,pairHash=''}:{initial:HqSummary;pairHas
        <option value="sales">Борлуулалт</option>
       </select>
      </div>
-     <div className="hq-presets">{PRESETS.map(item=><button key={item.label} type="button" onClick={()=>{setObjective(item.text);setDepartment(item.department);}}>{item.label}</button>)}</div>
+     <div className="hq-presets">{PRESETS.map(item=><button key={item.label} type="button" onClick={()=>{setObjective(item.text);setDepartment(item.department);if(requestIdRef.current&&item.text!==submittedTextRef.current)requestIdRef.current=null;}}>{item.label}</button>)}</div>
      <button type="submit" className="hq-main" disabled={busy||objective.trim().length<3}>Илгээх</button>
     </form>
     {submitted&&<p className="hq-calm">Даалгавар хадгалагдлаа · AI CEO үр дүнг энд нийтэлнэ</p>}
@@ -304,7 +313,7 @@ export function HqCommandCenter({initial,pairHash=''}:{initial:HqSummary;pairHas
      </>}
     </article>):<p className="hq-empty">Одоогоор шийдвэр хүлээсэн ажил алга.</p>}
     <h3>Хийгдэж байна</h3>
-    {activeItems.length?activeItems.map(item=><article className="hq-task" key={item.id}><strong>{item.department} · {item.title}</strong><p>{item.detail}</p><span className="hq-status">{item.status==='open'||item.status==='waiting'||item.status==='blocked'?item.status==='blocked'?'Гацсан':item.status==='waiting'?'Хүлээгдэж буй':'Нээлттэй':taskStatusLabel(item.status)}</span></article>):<p className="hq-empty">Идэвхтэй ажил алга.</p>}
+    {activeItems.length?activeItems.map(item=><article className="hq-task" key={item.id}><strong>{item.department} · {item.title}</strong><p>{item.detail}</p>{'ownerReply' in item&&item.ownerReply?<p className="hq-note">Эзэмшигчийн хариу: {item.ownerReply}</p>:null}<span className="hq-status">{item.status==='open'||item.status==='waiting'||item.status==='blocked'?item.status==='blocked'?'Гацсан':item.status==='waiting'?'Хүлээгдэж буй':'Нээлттэй':taskStatusLabel(item.status)}</span></article>):<p className="hq-empty">Идэвхтэй ажил алга.</p>}
     <h3>Болсон</h3>
     {doneItems.length?doneItems.map(item=><article className="hq-task" key={item.id}><strong>✓ {item.department} · {item.title}</strong><p>{item.detail}</p></article>):<p className="hq-empty">Дууссан ажил хараахан алга.</p>}
    </>}

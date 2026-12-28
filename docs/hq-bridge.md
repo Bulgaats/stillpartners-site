@@ -33,6 +33,8 @@ A missing or malformed token is rejected with 401 before any storage read or wri
 {"tasks":[{"id":"uuid","text":"...","urgency":"normal","department":"finance","status":"queued","result":null,"ownerReply":null,"requestId":"uuid","createdAt":"...","updatedAt":"...","claimedAt":null}]}
 ```
 
+This list includes every queued, in-progress, and needs-owner task, including older ones. Closed history is windowed separately.
+
 `GET /api/office/hq/bridge?view=decisions`
 
 ```json
@@ -60,7 +62,7 @@ The summary is a read-only server-side snapshot. It uses the service role and se
 | action | body | result |
 |---|---|---|
 | `claim` | `{"action":"claim","id":"uuid"}` | queued task becomes `in_progress`; repeat claim is idempotent |
-| `update_task` | `{"action":"update_task","id":"uuid","status":"queued\|in_progress\|needs_owner\|done\|failed","result":"..."}` | updates status and result text; line breaks are kept |
+| `update_task` | `{"action":"update_task","id":"uuid","status":"queued\|in_progress\|needs_owner\|done\|failed","result":"..."}` | updates status and result text; line breaks are kept. Setting `needs_owner` clears any previous `ownerReply` |
 | `publish_work` | `{"action":"publish_work","id":"uuid","department":"finance","title":"...","detail":"...","status":"open\|waiting\|done\|blocked","sourceRef":"...","at":"ISO timestamp"}` | shows in the matching room |
 | `publish_decision` | `{"action":"publish_decision","id":"uuid","title":"...","detail":"...","decisionAction":"review","target":""}` | owner sees a decision request |
 | `withdraw_decision` | `{"action":"withdraw_decision","id":"uuid"}` | withdraws a pending decision |
@@ -93,7 +95,7 @@ Header:
 X-Stillpartners-HQ-Signature: t=<unix>,v1=<hex hmac sha256 of "<t>.<body>">
 ```
 
-The URL must be `https`. Private, loopback, and link-local hosts are refused. A failed webhook does not delete the task. The bridge can always pull pending items.
+The URL must be `https`. Private, loopback, and link-local hosts are refused. The owner office API saves the task or decision first and returns that response before the webhook is sent. A failed webhook does not delete the task. The bridge can always pull pending items.
 
 ## Owner office API
 
@@ -105,4 +107,8 @@ The signed-in admin page uses:
 - `POST /api/office/hq/office` `{"action":"decide_approval","id":"uuid","decision":"approved"}`
 - `POST /api/office/hq/office` `{"action":"reply_task","id":"uuid","reply":"..."}`
 
-A repeated `requestId` returns the already saved task. The office records the decision. It does not pay, send, or delete.
+A repeated `requestId` returns the already saved task. If the owner changes the task text after a failed submit, the page uses a new `requestId`. The office records the decision. It does not pay, send, or delete.
+
+The live board is stored as one JSON file per item, plus a per-collection index under `office-internal/hq/live/indexes/`. A board read uses those indexes. Every open task, open work item, pending decision, and unresolved audit finding stays visible regardless of age. Only closed history is windowed. Concurrent item writes update the matching index without dropping another writer's item.
+
+`GET /api/office/hq/office` also returns `liveSummary`, the office records before published work is merged in. While the page is open, a board-only poll re-merges published work and unresolved audit findings into the rooms from that live summary so badges stay current and records are not duplicated.

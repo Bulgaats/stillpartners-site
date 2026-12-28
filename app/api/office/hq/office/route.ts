@@ -1,7 +1,7 @@
-import {NextResponse} from 'next/server';
+import {after,NextResponse} from 'next/server';
 import {z} from 'zod';
 import {getSessionProfile} from '@/lib/auth/session';
-import {decideHqApproval,readHqBoardOnly,readHqOffice,replyOwnerTask,submitOwnerTask} from '@/lib/office/hq-runtime';
+import {decideHqApproval,notifyHqWake,readHqBoardOnly,readHqOffice,replyOwnerTask,submitOwnerTask} from '@/lib/office/hq-runtime';
 import {HqStorageError} from '@/lib/office/hq-store';
 
 export const dynamic='force-dynamic';
@@ -40,9 +40,20 @@ export async function POST(request:Request){
  if(!parsed.success)return NextResponse.json({error:'Invalid HQ request'},{status:400});
  try{
   const body=parsed.data;
-  if(body.action==='objective')return NextResponse.json(await submitOwnerTask(body.objective,{urgency:body.urgency,department:body.department,requestId:body.requestId}),{headers:{'Cache-Control':'no-store'}});
-  if(body.action==='reply_task')return NextResponse.json(await replyOwnerTask(body.id,body.reply),{headers:{'Cache-Control':'no-store'}});
-  return NextResponse.json(await decideHqApproval(body.id,body.decision,auth.session.userId),{headers:{'Cache-Control':'no-store'}});
+  if(body.action==='objective'){
+   const requestId=body.requestId??crypto.randomUUID();
+   const office=await submitOwnerTask(body.objective,{urgency:body.urgency,department:body.department,requestId});
+   after(()=>notifyHqWake('task',requestId));
+   return NextResponse.json(office,{headers:{'Cache-Control':'no-store'}});
+  }
+  if(body.action==='reply_task'){
+   const office=await replyOwnerTask(body.id,body.reply);
+   after(()=>notifyHqWake('task',body.id));
+   return NextResponse.json(office,{headers:{'Cache-Control':'no-store'}});
+  }
+  const office=await decideHqApproval(body.id,body.decision,auth.session.userId);
+  after(()=>notifyHqWake('decision',body.id));
+  return NextResponse.json(office,{headers:{'Cache-Control':'no-store'}});
  }catch(error){
   const message=error instanceof HqStorageError?'Оффисын самбар хадгалагдсангүй. Дахин оролдоно уу.':error instanceof Error?error.message:'Хүсэлт амжилтгүй.';
   const status=error instanceof HqStorageError?503:400;

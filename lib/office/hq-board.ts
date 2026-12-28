@@ -132,7 +132,7 @@ export function hqCeoListedItems(board:HqBoard){
   ...board.tasks.filter(item=>item.status==='needs_owner').map(item=>({id:item.id,kind:'task' as const,title:item.text,detail:item.result||taskStatusLabel(item.status)}))
  ];
  const active=[
-  ...board.tasks.filter(item=>item.status==='queued'||item.status==='in_progress'||item.status==='failed').map(item=>({id:item.id,title:item.text,detail:item.ownerReply||item.result||taskStatusLabel(item.status),status:item.status,department:departmentLabel(item.department)})),
+  ...board.tasks.filter(item=>item.status==='queued'||item.status==='in_progress'||item.status==='failed').map(item=>({id:item.id,title:item.text,detail:item.result||taskStatusLabel(item.status),ownerReply:(item.status==='queued'||item.status==='in_progress')&&item.ownerReply?item.ownerReply:null,status:item.status,department:departmentLabel(item.department)})),
   ...board.work.filter(item=>item.status==='open'||item.status==='waiting'||item.status==='blocked').map(item=>({id:item.id,title:item.title,detail:item.detail,status:item.status,department:departmentLabel(item.department)}))
  ];
  const done=[

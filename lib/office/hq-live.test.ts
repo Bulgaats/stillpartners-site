@@ -5,7 +5,9 @@ vi.mock('./hq-summary',()=>({loadHqSummary:async()=>({generatedAt:'2026-12-28T00
 
 import {createMemoryHqStore,HqStorageError} from './hq-memory-store';
 import {loadHqBoard,saveHqItem,setHqStoreForTests,loadHqMeta} from './hq-store';
-import {claimHqTask,decideHqApproval,pairHqBridge,publishHqDecision,replyOwnerTask,requirePairedToken,revokeHqBridge,submitOwnerTask,updateHqTask} from './hq-runtime';
+import {claimHqTask,decideHqApproval,pairHqBridge,publishHqAudit,publishHqDecision,publishHqWork,replyOwnerTask,requirePairedToken,revokeHqBridge,submitOwnerTask,updateHqTask} from './hq-runtime';
+import {mergeHqPublished} from './hq-merge';
+import {hqCeoListedItems} from './hq-board';
 import {locationsFromJobs} from './hq-locations';
 import {sealHqSecret,unsealHqSecret} from './hq-crypto';
 import {isHqTimestamp} from './hq-board';
@@ -114,6 +116,81 @@ describe('HQ live board',()=>{
   const replied=await replyOwnerTask(requestId,'Үргэлжлүүл. Төлбөр хийхгүй.');
   expect(replied.board.tasks[0].status).toBe('queued');
   expect(replied.board.tasks[0].ownerReply).toContain('Төлбөр хийхгүй');
+ });
+
+ it('keeps every open item visible and reads the board from collection indexes',async()=>{
+  const store=createMemoryHqStore();
+  setHqStoreForTests(store);
+  await saveHqItem('tasks',{id:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',text:'Хуучин нээлттэй ажил',urgency:'normal',department:'all',status:'queued',result:null,ownerReply:null,requestId:null,createdAt:'2026-01-01T00:00:00.000Z',updatedAt:'2026-01-01T00:00:00.000Z',claimedAt:null});
+  for(let i=0;i<30;i++){
+   const id=`bbbbbbbb-bbbb-4bbb-8bbb-${String(i).padStart(12,'0')}`;
+   await saveHqItem('tasks',{id,text:`Дууссан ${i}`,urgency:'normal',department:'all',status:'done',result:'Болсон',ownerReply:null,requestId:null,createdAt:`2026-12-${String((i%28)+1).padStart(2,'0')}T00:00:00.000Z`,updatedAt:`2026-12-${String((i%28)+1).padStart(2,'0')}T00:00:00.000Z`,claimedAt:null});
+  }
+  await saveHqItem('work',{id:'cccccccc-cccc-4ccc-8ccc-cccccccccccc',department:'finance',title:'Хуучин нээлттэй ажил',detail:'Хүлээгдэж байна',status:'open',sourceRef:'fin-1',at:'2026-01-02T00:00:00.000Z',updatedAt:'2026-01-02T00:00:00.000Z'});
+  await saveHqItem('decisions',{id:'dddddddd-dddd-4ddd-8ddd-dddddddddddd',title:'Хуучин шийдвэр',detail:'Хүлээнэ',action:'review',target:'',status:'pending',requestedAt:'2026-01-03T00:00:00.000Z',decidedAt:null,decidedBy:null});
+  await saveHqItem('audit',{id:'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee',title:'Хуучин дүгнэлт',detail:'Шалгах',severity:'gap',at:'2026-01-04T00:00:00.000Z',resolved:false});
+  let reads=0;
+  const counted={
+   data:store.data,
+   failReads:false,
+   get:async(path:string)=>{reads+=1;return store.get(path);},
+   put:store.put.bind(store),
+   list:store.list.bind(store)
+  };
+  setHqStoreForTests(counted);
+  const loaded=await loadHqBoard();
+  expect(loaded.board.tasks.some(item=>item.id==='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'&&item.status==='queued')).toBe(true);
+  expect(loaded.board.tasks.filter(item=>item.status==='done').length).toBeLessThanOrEqual(24);
+  expect(loaded.board.work.some(item=>item.id==='cccccccc-cccc-4ccc-8ccc-cccccccccccc')).toBe(true);
+  expect(loaded.board.decisions.some(item=>item.id==='dddddddd-dddd-4ddd-8ddd-dddddddddddd'&&item.status==='pending')).toBe(true);
+  expect(loaded.board.audit.some(item=>item.id==='eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee'&&!item.resolved)).toBe(true);
+  expect(reads).toBeLessThan(20);
+ });
+
+ it('keeps concurrent collection writes on the board',async()=>{
+  await Promise.all([
+   saveHqItem('tasks',{id:'11111111-1111-4111-8111-111111111111',text:'Нэг',urgency:'normal',department:'all',status:'queued',result:null,ownerReply:null,requestId:null,createdAt:'2026-12-28T00:00:00.000Z',updatedAt:'2026-12-28T00:00:00.000Z',claimedAt:null}),
+   saveHqItem('tasks',{id:'22222222-2222-4222-8222-222222222222',text:'Хоёр',urgency:'urgent',department:'finance',status:'queued',result:null,ownerReply:null,requestId:null,createdAt:'2026-12-28T00:00:01.000Z',updatedAt:'2026-12-28T00:00:01.000Z',claimedAt:null})
+  ]);
+  const loaded=await loadHqBoard();
+  expect(loaded.board.tasks.map(item=>item.id).sort()).toEqual(['11111111-1111-4111-8111-111111111111','22222222-2222-4222-8222-222222222222']);
+ });
+
+ it('clears an old owner reply when the assistant asks again',async()=>{
+  const requestId='66666666-6666-4666-8666-666666666666';
+  await submitOwnerTask('Тайлан бэлдэх',{requestId});
+  await updateHqTask(requestId,'needs_owner','Эхний асуулт');
+  await replyOwnerTask(requestId,'Үргэлжлүүл.');
+  const asked=await updateHqTask(requestId,'needs_owner','Дараагийн асуулт');
+  expect(asked.ownerReply).toBeNull();
+  expect(asked.result).toBe('Дараагийн асуулт');
+  const listed=hqCeoListedItems((await loadHqBoard()).board);
+  expect(listed.pending.some(item=>item.id===requestId&&item.detail==='Дараагийн асуулт')).toBe(true);
+ });
+
+ it('shows the assistant result on an active task and keeps the owner reply separate',async()=>{
+  const requestId='77777777-7777-4777-8777-777777777777';
+  await submitOwnerTask('Нэгтгэл бэлдэх',{requestId});
+  await updateHqTask(requestId,'needs_owner','Асуулт байна');
+  await replyOwnerTask(requestId,'Үргэлжлүүл. Төлбөр хийхгүй.');
+  await updateHqTask(requestId,'in_progress','Нэгтгэл хийгдэж байна.');
+  const listed=hqCeoListedItems((await loadHqBoard()).board);
+  const active=listed.active.find(item=>item.id===requestId);
+  expect(active?.detail).toBe('Нэгтгэл хийгдэж байна.');
+  expect(active&&'ownerReply' in active?active.ownerReply:null).toContain('Төлбөр хийхгүй');
+ });
+
+ it('re-merges published work into rooms without duplicating records',async()=>{
+  await publishHqWork({id:'88888888-8888-4888-8888-888888888888',department:'finance',title:'Нэхэмжлэх шалгах',detail:'Илгээгээгүй',status:'open',sourceRef:'inv-1',at:'2026-12-28T00:00:00.000Z',updatedAt:'2026-12-28T00:00:00.000Z'});
+  await publishHqAudit({id:'99999999-9999-4999-8999-999999999999',title:'Зөрүү',detail:'Шалгах',severity:'gap',at:'2026-12-28T00:00:00.000Z',resolved:false});
+  const live={generatedAt:'2026-12-28T00:00:00.000Z',today:'2026-12-28',source:'live' as const,unavailable:[],handoffs:[],rooms:Object.fromEntries(['owner','ceo','hr','ops','finance','sales','archive','audit'].map(id=>[id,{id,label:id,short:id,count:0,warn:false,summary:'',metrics:[],records:[],links:[],notes:[]}]))} as unknown as import('./hq-types').HqSummary;
+  const board=(await loadHqBoard()).board;
+  const once=mergeHqPublished(live,board);
+  const twice=mergeHqPublished(live,board);
+  expect(once.rooms.finance.records.filter(item=>item.id==='88888888-8888-4888-8888-888888888888')).toHaveLength(1);
+  expect(twice.rooms.finance.records.filter(item=>item.id==='88888888-8888-4888-8888-888888888888')).toHaveLength(1);
+  expect(once.rooms.audit.records.filter(item=>item.id==='99999999-9999-4999-8999-999999999999')).toHaveLength(1);
+  expect(once.rooms.ceo.count).toBeGreaterThan(0);
  });
 
  it('seals webhook secrets with a key derived from the existing server credential',()=>{

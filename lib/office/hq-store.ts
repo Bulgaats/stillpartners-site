@@ -9,7 +9,10 @@ import {sealHqSecret,unsealHqSecret} from './hq-crypto';
 
 const BUCKET='invoices';
 const LIVE='office-internal/hq/live';
-const LIMITS={tasks:80,work:80,decisions:40,comms:30,audit:40,handoffs:40} as const;
+const FOLDERS=['tasks','work','decisions','comms','audit','handoffs'] as const;
+const HISTORY={tasks:24,work:16,decisions:16,comms:30,audit:16,handoffs:40} as const;
+
+export type HqFolder=typeof FOLDERS[number];
 
 export type HqMeta={
  version:number;
@@ -23,6 +26,8 @@ export type HqMeta={
 };
 
 type Versioned={version:number};
+type IndexedItem=Versioned&{id:string;updatedAt?:string;createdAt?:string;at?:string;requestedAt?:string;status?:string;resolved?:boolean};
+type HqIndex={version:number;nonce:string;updatedAt:string;items:IndexedItem[]};
 
 let testStore:HqObjectStore|null=null;
 
@@ -78,10 +83,81 @@ function emptyMeta(now=new Date().toISOString()):HqMeta{
  return {version:1,updatedAt:now,tokenHash:null,pairedAt:null,pairedBy:null,webhookUrl:null,webhookSecretSealed:null,usage:emptyHqCostUsage(getPerthIsoDate())};
 }
 
-async function loadCollection<T extends Versioned&{id:string}>(store:HqObjectStore,folder:keyof typeof LIMITS):Promise<T[]>{
- const paths=(await store.list(`${LIVE}/${folder}`)).slice(0,LIMITS[folder]);
+function indexPath(folder:HqFolder){
+ return `${LIVE}/indexes/${folder}.json`;
+}
+
+function itemStamp(folder:HqFolder,item:IndexedItem){
+ if(folder==='tasks'||folder==='handoffs')return item.createdAt??item.updatedAt??'';
+ if(folder==='decisions')return item.requestedAt??item.updatedAt??'';
+ return item.at??item.updatedAt??'';
+}
+
+function itemIsOpen(folder:HqFolder,item:IndexedItem){
+ if(folder==='tasks'||folder==='work')return item.status!=='done';
+ if(folder==='decisions')return item.status==='pending';
+ if(folder==='audit')return !item.resolved;
+ return false;
+}
+
+export function selectVisibleHqItems<T extends IndexedItem>(folder:HqFolder,items:T[]):T[]{
+ const open=items.filter(item=>itemIsOpen(folder,item));
+ const closed=items.filter(item=>!itemIsOpen(folder,item)).sort((a,b)=>itemStamp(folder,b).localeCompare(itemStamp(folder,a))).slice(0,HISTORY[folder]);
+ return [...open,...closed];
+}
+
+async function readCollectionItems<T extends IndexedItem>(store:HqObjectStore,folder:HqFolder):Promise<T[]>{
+ const paths=(await store.list(`${LIVE}/${folder}`)).filter(path=>path.endsWith('.json'));
  const rows=await Promise.all(paths.map(path=>readJson<T>(store,path)));
  return rows.filter((row):row is NonNullable<typeof row>=>Boolean(row?.id)) as T[];
+}
+
+async function writeIndex(store:HqObjectStore,folder:HqFolder,items:IndexedItem[],current:HqIndex|null){
+ const next:HqIndex={version:(current?.version??0)+1,nonce:crypto.randomUUID(),updatedAt:new Date().toISOString(),items:selectVisibleHqItems(folder,items)};
+ await store.put(indexPath(folder),JSON.stringify(next));
+ return next;
+}
+
+async function rebuildIndex(store:HqObjectStore,folder:HqFolder):Promise<HqIndex>{
+ const items=await readCollectionItems(store,folder);
+ const current=await readJson<HqIndex>(store,indexPath(folder));
+ return writeIndex(store,folder,items,current);
+}
+
+async function loadIndex(store:HqObjectStore,folder:HqFolder):Promise<HqIndex>{
+ const current=await readJson<HqIndex>(store,indexPath(folder));
+ if(current?.items)return current;
+ return rebuildIndex(store,folder);
+}
+
+async function upsertIndex(store:HqObjectStore,folder:HqFolder,item:IndexedItem){
+ for(let attempt=0;attempt<6;attempt++){
+  const current=await readJson<HqIndex>(store,indexPath(folder));
+  if(!current?.items){
+   await rebuildIndex(store,folder);
+   const rebuilt=await readJson<HqIndex>(store,indexPath(folder));
+   if(rebuilt&&indexKeepsItem(folder,rebuilt,item))return;
+   continue;
+  }
+  const items=[item,...current.items.filter(row=>row.id!==item.id)];
+  const next=await writeIndex(store,folder,items,current);
+  const saved=await readJson<HqIndex>(store,indexPath(folder));
+  if(saved?.nonce===next.nonce&&indexKeepsItem(folder,saved,item))return;
+ }
+ await rebuildIndex(store,folder);
+ const saved=await readJson<HqIndex>(store,indexPath(folder));
+ if(!saved||!indexKeepsItem(folder,saved,item))throw new HqStorageError('HQ board update conflicted. Retry.');
+}
+
+function indexKeepsItem(folder:HqFolder,index:HqIndex,item:IndexedItem){
+ if(index.items.some(row=>row.id===item.id&&row.version===item.version))return true;
+ if(itemIsOpen(folder,item))return false;
+ const visible=selectVisibleHqItems(folder,[item,...index.items.filter(row=>row.id!==item.id)]);
+ return !visible.some(row=>row.id===item.id);
+}
+
+function isHqFolder(folder:string):folder is HqFolder{
+ return (FOLDERS as readonly string[]).includes(folder);
 }
 
 export async function loadHqMeta(store=hqObjectStore()):Promise<HqMeta>{
@@ -92,6 +168,12 @@ export async function saveHqMeta(mutate:(current:HqMeta)=>HqMeta,store=hqObjectS
  return updateJson<HqMeta>(store,`${LIVE}/meta.json`,current=>mutate(current??emptyMeta()));
 }
 
+function stripVersion<T extends Versioned>(row:T){
+ const {version, ...item}=row;
+ void version;
+ return item;
+}
+
 export async function loadHqBoard():Promise<{board:HqBoard;storage:'stored'|'empty';note?:string}>{
  const store=hqObjectStore();
  const capability=hqCapability();
@@ -100,19 +182,25 @@ export async function loadHqBoard():Promise<{board:HqBoard;storage:'stored'|'emp
  const board=emptyHqBoard({...capability,usage});
  board.paired=Boolean(meta.tokenHash);
  const [tasks,work,decisions,comms,audit,handoffs]=await Promise.all([
-  loadCollection<HqOwnerTask&Versioned>(store,'tasks'),
-  loadCollection<HqPublishedWork&Versioned>(store,'work'),
-  loadCollection<HqOwnerDecision&Versioned>(store,'decisions'),
-  loadCollection<HqCommEntry&Versioned>(store,'comms'),
-  loadCollection<HqAuditFinding&Versioned>(store,'audit'),
-  loadCollection<HqHandoffRecord&Versioned>(store,'handoffs')
+  loadIndex(store,'tasks'),
+  loadIndex(store,'work'),
+  loadIndex(store,'decisions'),
+  loadIndex(store,'comms'),
+  loadIndex(store,'audit'),
+  loadIndex(store,'handoffs')
  ]);
- board.tasks=tasks.map(row=>{const {version, ...task}=row; void version; return {...task,ownerReply:task.ownerReply??null,requestId:task.requestId??null};}).sort((a,b)=>b.createdAt.localeCompare(a.createdAt));
- board.work=work.map(row=>{const {version, ...item}=row; void version; return item;}).sort((a,b)=>b.at.localeCompare(a.at));
- board.decisions=decisions.map(row=>{const {version, ...item}=row; void version; return item;}).sort((a,b)=>b.requestedAt.localeCompare(a.requestedAt));
- board.comms=comms.map(row=>{const {version, ...item}=row; void version; return item;}).sort((a,b)=>b.at.localeCompare(a.at));
- board.audit=audit.map(row=>{const {version, ...item}=row; void version; return {...item,resolved:Boolean(item.resolved)};}).sort((a,b)=>b.at.localeCompare(a.at));
- board.handoffs=handoffs.map(row=>{const {version, ...item}=row; void version; return item;}).sort((a,b)=>b.createdAt.localeCompare(a.createdAt));
+ board.tasks=(tasks.items as Array<HqOwnerTask&Versioned>).map(row=>{
+  const task=stripVersion(row);
+  return {...task,ownerReply:task.ownerReply??null,requestId:task.requestId??null};
+ }).sort((a,b)=>b.createdAt.localeCompare(a.createdAt));
+ board.work=(work.items as Array<HqPublishedWork&Versioned>).map(stripVersion).sort((a,b)=>b.at.localeCompare(a.at));
+ board.decisions=(decisions.items as Array<HqOwnerDecision&Versioned>).map(stripVersion).sort((a,b)=>b.requestedAt.localeCompare(a.requestedAt));
+ board.comms=(comms.items as Array<HqCommEntry&Versioned>).map(stripVersion).sort((a,b)=>b.at.localeCompare(a.at));
+ board.audit=(audit.items as Array<HqAuditFinding&Versioned>).map(row=>{
+  const item=stripVersion(row);
+  return {...item,resolved:Boolean(item.resolved)};
+ }).sort((a,b)=>b.at.localeCompare(a.at));
+ board.handoffs=(handoffs.items as Array<HqHandoffRecord&Versioned>).map(stripVersion).sort((a,b)=>b.createdAt.localeCompare(a.createdAt));
  board.approvals=board.decisions;
  board.updatedAt=meta.updatedAt;
  const empty=!board.tasks.length&&!board.work.length&&!board.decisions.length&&!board.comms.length&&!board.audit.length;
@@ -120,8 +208,11 @@ export async function loadHqBoard():Promise<{board:HqBoard;storage:'stored'|'emp
 }
 
 export async function saveHqItem<T extends {id:string}>(folder:string,item:T,store=hqObjectStore()){
+ if(!isHqFolder(folder))throw new HqStorageError('HQ board collection is invalid.');
  const path=`${LIVE}/${folder}/${item.id}.json`;
- return updateJson<T&Versioned>(store,path,current=>({...item,version:(current?.version??0)+1}));
+ const saved=await updateJson<T&Versioned>(store,path,current=>({...item,version:(current?.version??0)+1}));
+ await upsertIndex(store,folder,saved as IndexedItem);
+ return saved;
 }
 
 export async function readHqItem<T>(folder:string,id:string,store=hqObjectStore()){
