@@ -64,20 +64,20 @@ export function syntheticHqSummary(cycle:HqLevel3Cycle|null,today='2026-12-28'):
   task('syn-ops-2','Sam Cole · 10.00 цаг','Harbour Deck 4 · батлагдсан · 1.00 t',at)
  ],'Туршилтын цаг. 10 цаг = 1 t.');
  fill('finance',[
-  task('syn-fin-1','SYN-INV-1001 · Harbour Deck Client','Илгээсэн. Шилжүүлэг тэмдэглэсэн. Банкны орлого баталгаажаагүй.',at),
-  task('syn-fin-2','SYN-INV-1002 · Westfield Demo Client','Гэрээт инвойс хүлээгдэж байна. Төлбөр хийхгүй.',at),
+  task('syn-fin-1','Harbour Deck Client · илгээсэн нэхэмжлэх','Илгээсэн. Шилжүүлэг тэмдэглэсэн. Банкны орлого баталгаажаагүй.',at),
+  task('syn-fin-2','Westfield Demo Client · гэрээт инвойс','Гэрээт инвойс хүлээгдэж байна. Төлбөр хийхгүй.',at),
   task('syn-fin-3','Ирсэн инвойс шалгалт','Нийлүүлэгч, давхардал, батлагдсан цагийг тулгана.',at)
  ],'Туршилтын нэхэмжлэх, шилжүүлэг, банкны орлого.');
  fill('sales',[
-  task('syn-sales-1','Яаралтай багийн хүсэлт','Harbour Deck 4 · Operations хүчин чадалтай тулгасан',at),
+  task('syn-sales-1','Яаралтай багийн хүсэлт','Harbour Deck 4 · Үйл ажиллагааны хүчин чадалтай тулгасан',at),
   task('syn-sales-2','Шинэ ажил / тендер','Туршилтын тендер · илгээхгүй',at)
  ],'Туршилтын тендер, лийд, яаралтай багийн хүсэлт.');
  fill('archive',[
-  task('syn-arc-1','Company/','Туршилтын компанийн хавтас',at),
-  task('syn-arc-2','HR/','Туршилтын хүний нөөцийн хавтас',at),
-  task('syn-arc-3','Operations/','Туршилтын үйл ажиллагааны хавтас',at),
-  task('syn-arc-4','Finance/','Туршилтын санхүүгийн хавтас',at)
- ],'Архив бол шүүгээ: Company/, HR/, Operations/, Finance/.');
+  task('syn-arc-1','Компани','Туршилтын компанийн хавтас',at),
+  task('syn-arc-2','Хүний нөөц','Туршилтын хүний нөөцийн хавтас',at),
+  task('syn-arc-3','Үйл ажиллагаа','Туршилтын үйл ажиллагааны хавтас',at),
+  task('syn-arc-4','Санхүү','Туршилтын санхүүгийн хавтас',at)
+ ],'Архив бол шүүгээ: Компани, Хүний нөөц, Үйл ажиллагаа, Санхүү.');
  fill('audit',(cycle?.audit.findings??[]).map((item,i)=>task(`syn-aud-${i}`,item.title,item.detail,at)),'Туршилтын хараат бус аудитын дүгнэлт.');
  return summary;
 }

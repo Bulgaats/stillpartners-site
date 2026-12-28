@@ -140,20 +140,20 @@ export function ceoReviewTotal(counts:{
 
 export function emptyHqSummary(today:string,generatedAt=new Date().toISOString()):HqSummary{
  const blank=(id:HqRoomId,label:string,short:string,links:HqLink[]):HqRoom=>({
-  id,label,short,count:0,warn:false,summary:'Энэ өрөөнд харуулах нээлттэй бүртгэл алга.',metrics:[],records:[],links,notes:['Энэ өрөө зөвхөн уншина. Office болон банкны бүртгэл өөрчлөгдөхгүй.']
+  id,label,short,count:0,warn:false,summary:'Энэ өрөөнд харуулах нээлттэй бүртгэл алга.',metrics:[],records:[],links,notes:['Энэ өрөө зөвхөн уншина. Оффис болон банкны бүртгэл өөрчлөгдөхгүй.']
  });
  return {
   generatedAt,today,source:'live',unavailable:['HQ summary'],
   handoffs:HQ_HANDOFFS,
   rooms:{
-   owner:blank('owner','Owner View · Executive Desk','Эзэмшигч',[{href:'/office',label:'Office нээх'}]),
-   ceo:blank('ceo','CEO · Захирал','CEO',[{href:'/office',label:'Office нээх'}]),
-   hr:blank('hr','Хүний нөөц (HR)','Хүний нөөц',[{href:'/office',label:'Office нээх'}]),
-   ops:blank('ops','Үйл ажиллагаа (Ops)','Үйл ажиллагаа',[{href:'/operations',label:'Үйл ажиллагаа нээх'}]),
-   finance:blank('finance','Санхүү (Finance)','Санхүү',[{href:'/office/payrun',label:'Төлбөрийн дэлгэц'}]),
-   sales:blank('sales','Борлуулалт (Sales/BD)','Борлуулалт',[{href:'/office/tenders',label:'Тендер нээх'}]),
-   archive:blank('archive','Дундын Архив','Архив',[{href:'/office',label:'Office нээх'}]),
-   audit:blank('audit','Аудит','Аудит',[{href:'/office',label:'Office нээх'}])
+   owner:blank('owner','Эзэмшигч','Эзэмшигч',[{href:'/office',label:'Оффис нээх'}]),
+   ceo:blank('ceo','CEO · Захирал','CEO',[{href:'/office',label:'Оффис нээх'}]),
+   hr:blank('hr','Хүний нөөц','Хүний нөөц',[{href:'/office',label:'Компанийн бүртгэл'},{href:'/office/connections',label:'Холболт'}]),
+   ops:blank('ops','Үйл ажиллагаа','Үйл ажиллагаа',[{href:'/operations',label:'Үйл ажиллагаа нээх'},{href:'/office',label:'Өдрийн бүртгэл'}]),
+   finance:blank('finance','Санхүү','Санхүү',[{href:'/office/payrun',label:'Төлбөрийн дэлгэц'},{href:'/office/mail?view=invoices',label:'Ирсэн инвойс'},{href:'/office?view=invoices',label:'Харилцагчийн нэхэмжлэх'}]),
+   sales:blank('sales','Борлуулалт','Борлуулалт',[{href:'/office/tenders',label:'Тендер нээх'},{href:'/office',label:'Ажлын хайрцаг'}]),
+   archive:blank('archive','Дундын Архив','Архив',[{href:'/office',label:'Баримт нээх'},{href:'/office/mail',label:'Имэйлийн эх сурвалж'}]),
+   audit:blank('audit','Аудит','Аудит',[{href:'/office',label:'Оффис нээх'},{href:'/office/payrun',label:'Төлбөр тулгах'}])
   }
  };
 }

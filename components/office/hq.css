@@ -17,7 +17,8 @@
 .hq b,.hq-brand{letter-spacing:1.5px}
 .hq strong,.hq-mark{color:#72f4eb}
 .hq-brand{margin:0;font-size:16px;font-weight:700}
-.hq-nav{display:flex;gap:6px;pointer-events:auto}
+.hq-nav{display:flex;gap:6px;pointer-events:auto;align-items:center}
+.hq-nav button{white-space:nowrap}
 .hq-panel{position:fixed;top:12px;right:12px;bottom:12px;width:min(418px,96%);padding:22px;overflow:auto;border:1px solid #34536a;border-radius:20px;background:#061321f7;box-shadow:-10px 0 80px #0006;z-index:4}
 .hq-panel h2{margin:10px 0}
 .hq-panel p,.hq-summary,.hq-empty,.hq-note,.hq-calm{color:#aac2d3;line-height:1.5}
@@ -40,7 +41,7 @@
 .hq-presets button{margin:0;text-align:left}
 .hq-command-row{display:flex;gap:8px;flex-wrap:wrap}
 .hq-command-row button,.hq-command-row select{width:auto;margin:0}
-.hq-test-pill{border:1px solid #6b5a32;color:#e6d3a3;border-radius:999px;padding:4px 10px;font:12px monospace;pointer-events:none}
+.hq-foot>div{background:#061321d9;border:1px solid #34536a;border-radius:12px;padding:6px 10px}
 .hq-system-link{background:none!important;border:0!important;color:#95bccf!important;padding:0!important;text-decoration:underline;width:auto!important}
 .hq-system{margin-top:8px;padding:10px;border:1px solid #294655;border-radius:12px}
 .hq-error{color:#ffb7a7}
@@ -54,7 +55,7 @@
  .hq-foot{bottom:14px;flex-wrap:wrap;justify-content:center}
  .hq-brand{font-size:13px;white-space:nowrap}
  .hq-top{gap:8px}
- .hq-test-pill{padding:3px 8px;font-size:11px}
+ .hq-nav button{white-space:nowrap}
  .hq small,.hq-kicker{letter-spacing:0}
  .hq button{font-size:14px;padding:10px}
  .hq-pin{font-size:12px;padding:7px 6px}
@@ -63,7 +64,9 @@
  .hq-stage{top:68px;bottom:118px}
  .hq-labels{top:0}
  .hq-panel{top:54%;right:2%;left:2%;bottom:1%;width:auto}
- .hq.panel-open .hq-stage{top:68px;right:0;bottom:calc(46% + 62px)}
- .hq.panel-open .hq-foot{display:flex;bottom:calc(46% + 8px);left:3%;right:3%}
- .hq.panel-open .hq-foot>div,.hq.panel-open .hq-tip{display:none}
+ .hq.panel-open .hq-stage{top:68px;right:0;bottom:calc(46% + 118px)}
+ .hq.panel-open .hq-foot{display:flex;flex-direction:column;align-items:center;gap:6px;bottom:calc(46% + 8px);left:3%;right:3%}
+ .hq.panel-open .hq-foot>div{display:block;text-align:center;padding:4px 10px;max-width:100%}
+ .hq.panel-open .hq-foot>div small{display:block;margin:0;letter-spacing:0;white-space:nowrap}
+ .hq.panel-open .hq-tip{display:none}
 }

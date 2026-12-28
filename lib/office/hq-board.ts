@@ -95,6 +95,19 @@ export function pendingApprovals(board:HqBoard){
  return board.approvals.filter(item=>item.status==='pending');
 }
 
+export function hqCeoListedItems(board:HqBoard){
+ const pending=pendingApprovals(board);
+ const active=[
+  ...board.objectives.filter(item=>item.status!=='error').map(item=>({id:item.id,title:item.text,detail:'CEO хүлээж авлаа'})),
+  ...board.tasks.filter(item=>item.status==='open').slice(0,4).map(item=>({id:item.id,title:item.title,detail:item.evidence}))
+ ];
+ const done=[
+  ...(board.cycle?.handoffs.filter(item=>item.resolution==='resolved').map(item=>({id:item.id,title:item.topic,detail:item.reply||item.question}))??[]),
+  ...board.tasks.filter(item=>item.status==='done').slice(0,4).map(item=>({id:item.id,title:item.title,detail:item.evidence}))
+ ];
+ return {pending,active,done,count:pending.length+active.length+done.length};
+}
+
 export function findApproval(board:HqBoard,id:string){
  return board.approvals.find(item=>item.id===id)??null;
 }

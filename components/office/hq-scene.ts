@@ -314,32 +314,29 @@ export class HqScene{
    if(dot)dot.length=length;
   }
   const archive=this.groups.get('archive');
-  if(archive)archive.position.set(0,0,mobile?7.6:5.85);
+  if(archive)archive.position.set(0,0,mobile?8.9:7.35);
  }
 
  private buildArchive(){
   const cabinet=new THREE.Group();
-  cabinet.position.set(0,0,5.85);
-  cabinet.scale.setScalar(1.72);
+  cabinet.position.set(0,0,7.35);
+  cabinet.scale.setScalar(1);
   cabinet.userData.room='archive';
   this.scene.add(cabinet);
   this.groups.set('archive',cabinet);
-  this.cyl(cabinet,DARK,-.22,1.42,.32);
-  this.torus(cabinet,0xb794f6,-.04,1.34,.035);
-  this.box(cabinet,MID,0,1.02,0,1.92,1.92,1.12);
-  this.box(cabinet,DARK,0,1.02,.58,1.74,1.74,.08);
-  this.box(cabinet,0xb794f6,0,2.04,0,2.04,.12,1.2,true);
-  this.box(cabinet,LIGHT,0,2.12,0,1.2,.05,.28,true);
-  for(const y of [.42,1.02,1.62]){
-   this.box(cabinet,MID,0,y,.62,1.58,.46,.07);
-   this.box(cabinet,0xb794f6,0,y,.67,1.42,.1,.035,true);
-   this.box(cabinet,LIGHT,0,y,.72,.34,.1,.045,true);
-   this.box(cabinet,DARK,-.56,y,.68,.2,.2,.035);
-   this.box(cabinet,0x8d7ad6,-.56,y,.71,.1,.1,.02,true);
+  this.cyl(cabinet,DARK,-.16,1.05,.22);
+  this.torus(cabinet,0xb794f6,-.02,0.98,.028);
+  this.box(cabinet,MID,0,.78,0,1.28,1.42,.78);
+  this.box(cabinet,DARK,0,.78,.4,1.14,1.28,.06);
+  this.box(cabinet,0xb794f6,0,1.52,0,1.36,.08,.84,true);
+  for(const y of [.38,.78,1.18]){
+   this.box(cabinet,MID,0,y,.44,1.02,.32,.05);
+   this.box(cabinet,0xb794f6,0,y,.48,.9,.06,.025,true);
+   this.box(cabinet,LIGHT,0,y,.51,.22,.06,.03,true);
+   this.box(cabinet,DARK,-.36,y,.49,.12,.12,.025);
   }
-  this.box(cabinet,MID,-.78,.2,.22,.18,.4,.78);
-  this.box(cabinet,MID,.78,.2,.22,.18,.4,.78);
-  this.box(cabinet,DARK,0,.08,.58,1.7,.08,.08);
+  this.box(cabinet,MID,-.5,.14,.12,.12,.28,.52);
+  this.box(cabinet,MID,.5,.14,.12,.12,.28,.52);
  }
 
  private syncPins(){
@@ -439,10 +436,10 @@ export class HqScene{
    ?Math.max(62,34/Math.max(this.camera.aspect,.42))
    :Math.max(54,52/Math.max(this.camera.aspect,.72));
   const archive=this.room==='archive';
-  const dist=(entered?(archive?(mobile?12.4:11.2):(mobile?13.2:11.4)):overviewDist)/this.zoom;
-  const pitch=entered?(archive?.3:mobile?.4:.34):this.pitch;
+  const dist=(entered?(archive?(mobile?8.6:7.8):(mobile?13.2:11.4)):overviewDist)/this.zoom;
+  const pitch=entered?(archive?(mobile?.46:.42):mobile?.4:.34):this.pitch;
   const target=this.room?this.groups.get(this.room):null;
-  this.goal.set(target?.position.x??0,entered?(archive?1.7:mobile?1.35:1.5):.5,target?.position.z??0);
+  this.goal.set(target?.position.x??0,entered?(archive?.95:mobile?1.35:1.5):.5,target?.position.z??0);
   const next=new THREE.Vector3(Math.sin(this.yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(this.yaw)*Math.cos(pitch)).multiplyScalar(dist).add(this.goal);
   const lerp=this.first||this.reduced?1:.087;
   this.first=false;
@@ -466,7 +463,7 @@ export class HqScene{
    const group=this.groups.get(id);
    if(!group)return;
    const pos=group.position.clone();
-   pos.y=id==='ceo'?6.15:id==='archive'?4.55:4.15;
+   pos.y=id==='ceo'?6.15:id==='archive'?2.35:4.15;
    pos.project(this.camera);
    pin.hidden=entered||pos.z>1||pos.z<0;
    if(pin.hidden)return;

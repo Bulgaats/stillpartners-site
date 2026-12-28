@@ -2,6 +2,8 @@ import {describe,it,expect} from 'vitest';
 import {runLevel3Cycle} from './hq-cycle';
 import {syntheticEvidence,syntheticFixtureIsSafe,syntheticFixtureText,syntheticHqSummary} from './hq-synthetic';
 import {assertHqCloudCallAllowed,emptyHqCostUsage,hqAiMode,hqCostCaps,recordHqCloudCall} from './hq-cost';
+import {emptyHqBoard,hqCeoListedItems} from './hq-board';
+import {hqCapability} from './hq-capability';
 import {hqApiAuthStatus} from './hq-auth';
 import {assertHqCannotExecute,requireOwnerApproval} from './hq-rules';
 
@@ -29,14 +31,32 @@ describe('HQ Level 3 merge gates',()=>{
   expect(()=>assertHqCannotExecute('delete',null)).toThrow(/Owner approval required/);
  });
 
- it('keeps synthetic room badges equal to the listed task cards',()=>{
+ it('counts CEO panel items once across the grouped business sections',()=>{
+  const cycle=runLevel3Cycle(syntheticEvidence(),'2026-12-28T00:00:00.000Z');
+  const board=emptyHqBoard(hqCapability({NODE_ENV:'test'}),'2026-12-28T00:00:00.000Z');
+  board.cycle=cycle;
+  board.approvals=[
+   {id:'11111111-1111-4111-8111-111111111111',action:'payment',target:'SYN-PAY-1001',summary:'Туршилтын төлбөрийн ноорог.',status:'pending',requestedAt:cycle.finishedAt,decidedAt:null,decidedBy:null},
+   {id:'22222222-2222-4222-8222-222222222222',action:'external_email',target:'SYN-MAIL-1001',summary:'Туршилтын имэйл ноорог.',status:'pending',requestedAt:cycle.finishedAt,decidedAt:null,decidedBy:null}
+  ];
+  board.objectives=[{id:'obj-1',text:cycle.objective,createdAt:cycle.startedAt,status:'planned',assistantTaskId:null}];
+  const listed=hqCeoListedItems(board);
+  expect(listed.pending).toHaveLength(2);
+  expect(listed.active).toHaveLength(1);
+  expect(listed.count).toBe(listed.pending.length+listed.active.length+listed.done.length);
+ });
+
+  it('keeps synthetic room badges equal to the listed task cards',()=>{
   const cycle=runLevel3Cycle(syntheticEvidence(),'2026-12-28T00:00:00.000Z');
   const summary=syntheticHqSummary(cycle,'2026-12-28');
   for(const id of ['ceo','hr','ops','finance','sales','archive','audit'] as const){
    expect(summary.rooms[id].count).toBe(summary.rooms[id].records.length);
    expect(summary.rooms[id].records.length).toBeGreaterThan(0);
    expect(summary.rooms[id].summary).not.toMatch(/ачаалагдаагүй/);
+   expect(summary.rooms[id].records.map(item=>item.title).join(' ')).not.toMatch(/syn-|SYN-/i);
   }
+  expect(summary.rooms.finance.links.map(link=>link.label)).toEqual(['Төлбөрийн дэлгэц','Ирсэн инвойс','Харилцагчийн нэхэмжлэх']);
+  expect(summary.rooms.archive.records.map(item=>item.title)).toEqual(['Компани','Хүний нөөц','Үйл ажиллагаа','Санхүү']);
  });
 
  it('keeps synthetic fixtures free of real client or worker names and enforces auth status codes',()=>{
