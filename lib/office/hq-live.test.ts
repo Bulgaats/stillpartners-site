@@ -135,7 +135,8 @@ describe('HQ live board',()=>{
    failReads:false,
    get:async(path:string)=>{reads+=1;return store.get(path);},
    put:store.put.bind(store),
-   list:store.list.bind(store)
+   list:store.list.bind(store),
+   listMeta:store.listMeta.bind(store)
   };
   setHqStoreForTests(counted);
   const loaded=await loadHqBoard();
@@ -145,6 +146,26 @@ describe('HQ live board',()=>{
   expect(loaded.board.decisions.some(item=>item.id==='dddddddd-dddd-4ddd-8ddd-dddddddddddd'&&item.status==='pending')).toBe(true);
   expect(loaded.board.audit.some(item=>item.id==='eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee'&&!item.resolved)).toBe(true);
   expect(reads).toBeLessThan(20);
+ });
+
+ it('repairs an index after a concurrent writer drops another item',async()=>{
+  const store=createMemoryHqStore();
+  setHqStoreForTests(store);
+  const first={id:'11111111-1111-4111-8111-111111111111',text:'Эхний',urgency:'normal' as const,department:'all' as const,status:'queued' as const,result:null,ownerReply:null,requestId:null,createdAt:'2026-12-28T00:00:00.000Z',updatedAt:'2026-12-28T00:00:00.000Z',claimedAt:null};
+  const second={id:'22222222-2222-4222-8222-222222222222',text:'Хоёр дахь',urgency:'urgent' as const,department:'finance' as const,status:'queued' as const,result:null,ownerReply:null,requestId:null,createdAt:'2026-12-28T00:00:01.000Z',updatedAt:'2026-12-28T00:00:01.000Z',claimedAt:null};
+  await saveHqItem('tasks',first);
+  const indexPath='office-internal/hq/live/indexes/tasks.json';
+  const stale=JSON.parse(store.data.get(indexPath)!) as {version:number;nonce:string;updatedAt:string;items:Array<{id:string}>;seen:Record<string,string>};
+  await saveHqItem('tasks',second);
+  const secondStamp=(await store.listMeta('office-internal/hq/live/tasks')).find(item=>item.path.endsWith(`${second.id}.json`))?.updatedAt??'';
+  const lost={...stale,version:stale.version+1,nonce:'writer-b',items:[{...second,version:1}],seen:{[second.id]:secondStamp}};
+  store.data.set(indexPath,JSON.stringify(lost));
+  expect(JSON.parse(store.data.get(indexPath)!).items.map((item:{id:string})=>item.id)).toEqual([second.id]);
+  const loaded=await loadHqBoard();
+  expect(loaded.board.tasks.map(item=>item.id).sort()).toEqual([first.id,second.id].sort());
+  const repaired=JSON.parse(store.data.get(indexPath)!) as {items:Array<{id:string}>;seen:Record<string,string>};
+  expect(repaired.items.map(item=>item.id).sort()).toEqual([first.id,second.id].sort());
+  expect(repaired.seen[first.id]).toBeTruthy();
  });
 
  it('keeps concurrent collection writes on the board',async()=>{

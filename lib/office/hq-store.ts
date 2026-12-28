@@ -27,7 +27,7 @@ export type HqMeta={
 
 type Versioned={version:number};
 type IndexedItem=Versioned&{id:string;updatedAt?:string;createdAt?:string;at?:string;requestedAt?:string;status?:string;resolved?:boolean};
-type HqIndex={version:number;nonce:string;updatedAt:string;items:IndexedItem[]};
+type HqIndex={version:number;nonce:string;updatedAt:string;items:IndexedItem[];seen:Record<string,string>};
 
 let testStore:HqObjectStore|null=null;
 
@@ -42,7 +42,7 @@ function missingObject(message:string){
 function supabaseStore():HqObjectStore{
  const db=createServiceRoleSupabaseClient();
  if(!db)throw new HqStorageError('HQ board storage needs the existing server credential.');
- return {
+ const store:HqObjectStore={
   async get(path){
    const {data,error}=await db.storage.from(BUCKET).download(path);
    if(error){
@@ -57,21 +57,25 @@ function supabaseStore():HqObjectStore{
    if(error)throw new HqStorageError('HQ board could not be saved.');
   },
   async list(prefix){
+   return (await store.listMeta(prefix)).map(item=>item.path);
+  },
+  async listMeta(prefix){
    const folder=prefix.replace(/\/$/,'');
-   const paths:string[]=[];
+   const rows:{path:string;updatedAt:string}[]=[];
    for(let offset=0;offset<5000;offset+=1000){
     const {data,error}=await db.storage.from(BUCKET).list(folder,{limit:1000,offset,sortBy:{column:'updated_at',order:'desc'}});
     if(error){
-     if(missingObject(error.message))return paths;
+     if(missingObject(error.message))return rows;
      throw new HqStorageError('HQ board could not be read.');
     }
-    const page=(data??[]).filter(item=>item.name&&!item.name.endsWith('/')).map(item=>`${folder}/${item.name}`);
-    paths.push(...page);
+    const page=(data??[]).filter(item=>item.name&&!item.name.endsWith('/')).map(item=>({path:`${folder}/${item.name}`,updatedAt:item.updated_at||item.created_at||''}));
+    rows.push(...page);
     if((data??[]).length<1000)break;
    }
-   return paths;
+   return rows;
   }
  };
+ return store;
 }
 
 export function hqObjectStore():HqObjectStore{
@@ -106,28 +110,63 @@ export function selectVisibleHqItems<T extends IndexedItem>(folder:HqFolder,item
  return [...open,...closed];
 }
 
-async function readCollectionItems<T extends IndexedItem>(store:HqObjectStore,folder:HqFolder):Promise<T[]>{
- const paths=(await store.list(`${LIVE}/${folder}`)).filter(path=>path.endsWith('.json'));
+function itemIdFromPath(path:string){
+ const name=path.split('/').pop()??'';
+ return name.endsWith('.json')?name.slice(0,-5):'';
+}
+
+async function listCollection(store:HqObjectStore,folder:HqFolder){
+ return (await store.listMeta(`${LIVE}/${folder}`)).filter(item=>item.path.endsWith('.json')&&itemIdFromPath(item.path));
+}
+
+async function readItemsByPath<T extends IndexedItem>(store:HqObjectStore,paths:string[]):Promise<T[]>{
  const rows=await Promise.all(paths.map(path=>readJson<T>(store,path)));
  return rows.filter((row):row is NonNullable<typeof row>=>Boolean(row?.id)) as T[];
 }
 
-async function writeIndex(store:HqObjectStore,folder:HqFolder,items:IndexedItem[],current:HqIndex|null){
- const next:HqIndex={version:(current?.version??0)+1,nonce:crypto.randomUUID(),updatedAt:new Date().toISOString(),items:selectVisibleHqItems(folder,items)};
+function seenFromListing(listed:{path:string;updatedAt:string}[],previous:Record<string,string>={}){
+ const seen={...previous};
+ for(const file of listed)seen[itemIdFromPath(file.path)]=file.updatedAt;
+ return seen;
+}
+
+function staleListing(listed:{path:string;updatedAt:string}[],seen:Record<string,string>){
+ return listed.filter(file=>{
+  const id=itemIdFromPath(file.path);
+  const recorded=seen[id];
+  return !recorded||file.updatedAt>recorded;
+ });
+}
+
+async function writeIndex(store:HqObjectStore,folder:HqFolder,items:IndexedItem[],current:HqIndex|null,seen:Record<string,string>){
+ const next:HqIndex={version:(current?.version??0)+1,nonce:crypto.randomUUID(),updatedAt:new Date().toISOString(),items:selectVisibleHqItems(folder,items),seen};
  await store.put(indexPath(folder),JSON.stringify(next));
  return next;
 }
 
 async function rebuildIndex(store:HqObjectStore,folder:HqFolder):Promise<HqIndex>{
- const items=await readCollectionItems(store,folder);
+ const listed=await listCollection(store,folder);
+ const items=await readItemsByPath<IndexedItem>(store,listed.map(item=>item.path));
  const current=await readJson<HqIndex>(store,indexPath(folder));
- return writeIndex(store,folder,items,current);
+ return writeIndex(store,folder,items,current,seenFromListing(listed));
+}
+
+async function healIndex(store:HqObjectStore,folder:HqFolder,current:HqIndex):Promise<HqIndex>{
+ const listed=await listCollection(store,folder);
+ const seen=current.seen??{};
+ const stale=staleListing(listed,seen);
+ if(!stale.length)return current;
+ const refreshed=await readItemsByPath<IndexedItem>(store,stale.map(item=>item.path));
+ const merged=new Map(current.items.map(item=>[item.id,item]));
+ for(const item of refreshed)merged.set(item.id,item);
+ const repaired=await writeIndex(store,folder,[...merged.values()],current,seenFromListing(listed,seen));
+ return repaired;
 }
 
 async function loadIndex(store:HqObjectStore,folder:HqFolder):Promise<HqIndex>{
  const current=await readJson<HqIndex>(store,indexPath(folder));
- if(current?.items)return current;
- return rebuildIndex(store,folder);
+ if(!current?.items)return rebuildIndex(store,folder);
+ return healIndex(store,folder,{...current,seen:current.seen??{}});
 }
 
 async function upsertIndex(store:HqObjectStore,folder:HqFolder,item:IndexedItem){
@@ -139,8 +178,10 @@ async function upsertIndex(store:HqObjectStore,folder:HqFolder,item:IndexedItem)
    if(rebuilt&&indexKeepsItem(folder,rebuilt,item))return;
    continue;
   }
+  const listed=await listCollection(store,folder);
+  const stamp=listed.find(file=>itemIdFromPath(file.path)===item.id)?.updatedAt??'';
   const items=[item,...current.items.filter(row=>row.id!==item.id)];
-  const next=await writeIndex(store,folder,items,current);
+  const next=await writeIndex(store,folder,items,current,{...(current.seen??{}),[item.id]:stamp});
   const saved=await readJson<HqIndex>(store,indexPath(folder));
   if(saved?.nonce===next.nonce&&indexKeepsItem(folder,saved,item))return;
  }

@@ -1,4 +1,5 @@
 export type HqStoredObject={path:string;body:string};
+export type HqListedObject={path:string;updatedAt:string};
 
 export class HqStorageError extends Error{
  constructor(message:string){
@@ -11,10 +12,14 @@ export type HqObjectStore={
  get(path:string):Promise<string|null>;
  put(path:string,body:string):Promise<void>;
  list(prefix:string):Promise<string[]>;
+ listMeta(prefix:string):Promise<HqListedObject[]>;
 };
 
 export function createMemoryHqStore(initial:Record<string,string>={},failReads=false):HqObjectStore&{data:Map<string,string>;failReads:boolean}{
  const data=new Map(Object.entries(initial));
+ const stamps=new Map<string,string>();
+ let clock=Date.now();
+ for(const path of data.keys())stamps.set(path,new Date(++clock).toISOString());
  const store={
   data,
   failReads,
@@ -24,10 +29,15 @@ export function createMemoryHqStore(initial:Record<string,string>={},failReads=f
   },
   async put(path:string,body:string){
    data.set(path,body);
+   clock=Math.max(clock+1,Date.now());
+   stamps.set(path,new Date(clock).toISOString());
   },
   async list(prefix:string){
+   return (await store.listMeta(prefix)).map(item=>item.path);
+  },
+  async listMeta(prefix:string){
    if(store.failReads)throw new HqStorageError('HQ board could not be read.');
-   return [...data.keys()].filter(path=>path.startsWith(prefix));
+   return [...data.keys()].filter(path=>path.startsWith(prefix)).map(path=>({path,updatedAt:stamps.get(path)??''}));
   }
  };
  return store;

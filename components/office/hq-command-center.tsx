@@ -35,6 +35,7 @@ export function HqCommandCenter({initial,pairHash=''}:{initial:HqSummary;pairHas
  const [submitted,setSubmitted]=useState(false);
  const [commsDept,setCommsDept]=useState('all');
  const [pairState,setPairState]=useState<'idle'|'saving'|'done'|'error'>('idle');
+ const [pairNotice,setPairNotice]=useState(false);
  const [replyDraft,setReplyDraft]=useState<Record<string,string>>({});
  const [revokeAsk,setRevokeAsk]=useState(false);
  const requestIdRef=useRef<string|null>(null);
@@ -152,6 +153,7 @@ export function HqCommandCenter({initial,pairHash=''}:{initial:HqSummary;pairHas
    const res=await fetch('/api/office/hq/pair',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action:'pair',hash:pairHash})});
    if(!res.ok)throw new Error('pair');
    setPairState('done');
+   setPairNotice(true);
    window.history.replaceState({},'', '/office/hq');
    await refresh(true);
   }catch{setPairState('error');}
@@ -169,10 +171,10 @@ export function HqCommandCenter({initial,pairHash=''}:{initial:HqSummary;pairHas
 
  useEffect(()=>{void refresh();},[refresh]);
  useEffect(()=>{
-  if(pairState!=='done')return;
-  const timer=window.setTimeout(()=>setPairState('idle'),4000);
+  if(!pairNotice)return;
+  const timer=window.setTimeout(()=>setPairNotice(false),4000);
   return()=>window.clearTimeout(timer);
- },[pairState]);
+ },[pairNotice]);
  useEffect(()=>{
   const tick=()=>{
    if(document.visibilityState!=='visible')return;
@@ -265,7 +267,7 @@ export function HqCommandCenter({initial,pairHash=''}:{initial:HqSummary;pairHas
    <button type="button" className="hq-main" disabled={pairState==='saving'} onClick={()=>void confirmPair()}>Холболтыг баталгаажуулах</button>
    {pairState==='error'&&<p className="hq-error">Холболт хадгалагдсангүй.</p>}
   </section>}
-  {pairState==='done'&&!panelOpen&&<section className="hq-fallback"><p className="hq-calm">AI CEO холбогдлоо.</p></section>}
+  {pairNotice&&!panelOpen&&<section className="hq-fallback"><p className="hq-calm">AI CEO холбогдлоо.</p></section>}
   {panelOpen&&<aside className="hq-panel" role="dialog" aria-label={panel==='all'?'Бүх ажил':active?.label}>
    <button type="button" className="hq-close" onClick={goHome} aria-label="Хаах">✕</button>
    <small>STILL PARTNERS　/　HQ</small>
@@ -276,7 +278,7 @@ export function HqCommandCenter({initial,pairHash=''}:{initial:HqSummary;pairHas
     <button type="button" className="hq-main" disabled={pairState==='saving'} onClick={()=>void confirmPair()}>Холболтыг баталгаажуулах</button>
     {pairState==='error'&&<p className="hq-error">Холболт хадгалагдсангүй.</p>}
    </section>}
-   {pairState==='done'&&<p className="hq-calm">AI CEO холбогдлоо.</p>}
+   {pairNotice&&<p className="hq-calm">AI CEO холбогдлоо.</p>}
    {showBusiness&&<>
     <h3>Даалгавар өгөх</h3>
     <form onSubmit={e=>{e.preventDefault();submitCommand();}}>

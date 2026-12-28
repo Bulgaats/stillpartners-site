@@ -109,6 +109,6 @@ The signed-in admin page uses:
 
 A repeated `requestId` returns the already saved task. If the owner changes the task text after a failed submit, the page uses a new `requestId`. The office records the decision. It does not pay, send, or delete.
 
-The live board is stored as one JSON file per item, plus a per-collection index under `office-internal/hq/live/indexes/`. A board read uses those indexes. Every open task, open work item, pending decision, and unresolved audit finding stays visible regardless of age. Only closed history is windowed. Concurrent item writes update the matching index without dropping another writer's item.
+The live board is stored as one JSON file per item, plus a per-collection index under `office-internal/hq/live/indexes/`. A board read uses those indexes. Every open task, open work item, pending decision, and unresolved audit finding stays visible regardless of age. Only closed history is windowed. Each index records the storage timestamp seen for every item file, including closed items dropped from the window. On load, the server lists the collection folder once, re-reads only new or newer item files, and repairs the index if a concurrent write left it stale.
 
 `GET /api/office/hq/office` also returns `liveSummary`, the office records before published work is merged in. While the page is open, a board-only poll re-merges published work and unresolved audit findings into the rooms from that live summary so badges stay current and records are not duplicated.
