@@ -151,13 +151,18 @@ export function HqCommandCenter({initial,pairHash=''}:{initial:HqSummary;pairHas
   setPairState('saving');
   try{
    const res=await fetch('/api/office/hq/pair',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action:'pair',hash:pairHash})});
-   if(!res.ok)throw new Error('pair');
+   if(!res.ok){
+    const check=await fetch('/api/office/hq/office?scope=board',{cache:'no-store'});
+    const data=check.ok?await check.json() as OfficeState:null;
+    if(!data?.board?.paired)throw new Error('pair');
+    applyOffice({summary:liveSummaryRef.current,board:data.board,storage:data.storage});
+   }
    setPairState('done');
    setPairNotice(true);
    window.history.replaceState({},'', '/office/hq');
    await refresh(true);
   }catch{setPairState('error');}
- },[pairHash,refresh]);
+ },[applyOffice,pairHash,refresh]);
 
  const revokePair=useCallback(async()=>{
   setPairState('saving');
@@ -262,7 +267,7 @@ export function HqCommandCenter({initial,pairHash=''}:{initial:HqSummary;pairHas
    </nav>
    <small className="hq-tip">Чирж эргүүлнэ · Алба сонгоно</small>
   </footer>
-  {pairHash&&pairState!=='done'&&!panelOpen&&<section className="hq-fallback">
+  {pairHash&&pairState!=='done'&&!board?.paired&&!panelOpen&&<section className="hq-fallback">
    <p>AI CEO-г энэ оффистой холбох уу? Холбосны дараа AI CEO зөвхөн HQ самбарын даалгавар уншиж, үр дүн нийтэлнэ. Төлбөр, имэйл, устгал хийхгүй.</p>
    <button type="button" className="hq-main" disabled={pairState==='saving'} onClick={()=>void confirmPair()}>Холболтыг баталгаажуулах</button>
    {pairState==='error'&&<p className="hq-error">Холболт хадгалагдсангүй.</p>}
@@ -273,7 +278,7 @@ export function HqCommandCenter({initial,pairHash=''}:{initial:HqSummary;pairHas
    <small>STILL PARTNERS　/　HQ</small>
    <h2>{panel==='all'?'Бүх ажил':active?.label}</h2>
    {error&&<p className="hq-error" role="alert">{error}</p>}
-   {pairHash&&pairState!=='done'&&<section className="hq-system">
+   {pairHash&&pairState!=='done'&&!board?.paired&&<section className="hq-system">
     <p>AI CEO-г энэ оффистой холбох уу? Холбосны дараа AI CEO зөвхөн HQ самбарын даалгавар уншиж, үр дүн нийтэлнэ. Төлбөр, имэйл, устгал хийхгүй.</p>
     <button type="button" className="hq-main" disabled={pairState==='saving'} onClick={()=>void confirmPair()}>Холболтыг баталгаажуулах</button>
     {pairState==='error'&&<p className="hq-error">Холболт хадгалагдсангүй.</p>}

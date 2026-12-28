@@ -3,7 +3,7 @@ vi.mock('server-only',()=>({}));
 vi.mock('@/lib/supabase/server',()=>({createServerSupabaseClient:async()=>{throw new Error('no db');},createServiceRoleSupabaseClient:()=>null}));
 vi.mock('./hq-summary',()=>({loadHqSummary:async()=>({generatedAt:'2026-12-28T00:00:00.000Z',today:'2026-12-28',source:'live',unavailable:[],handoffs:[],rooms:Object.fromEntries(['owner','ceo','hr','ops','finance','sales','archive','audit'].map(id=>[id,{id,label:id,short:id,count:0,warn:false,summary:'',metrics:[],records:[],links:[],notes:[]}]))})}));
 
-import {createMemoryHqStore,HqStorageError} from './hq-memory-store';
+import {createMemoryHqStore,HqStorageError,updateJson} from './hq-memory-store';
 import {loadHqBoard,saveHqItem,setHqStoreForTests,loadHqMeta} from './hq-store';
 import {claimHqTask,decideHqApproval,pairHqBridge,publishHqAudit,publishHqDecision,publishHqWork,replyOwnerTask,requirePairedToken,revokeHqBridge,submitOwnerTask,updateHqTask} from './hq-runtime';
 import {mergeHqPublished} from './hq-merge';
@@ -212,6 +212,34 @@ describe('HQ live board',()=>{
   expect(twice.rooms.finance.records.filter(item=>item.id==='88888888-8888-4888-8888-888888888888')).toHaveLength(1);
   expect(once.rooms.audit.records.filter(item=>item.id==='99999999-9999-4999-8999-999999999999')).toHaveLength(1);
   expect(once.rooms.ceo.count).toBeGreaterThan(0);
+ });
+
+ it('confirms a write even when the next downloads still return the previous object',async()=>{
+  const inner=createMemoryHqStore();
+  let staleGets=0;
+  const store={
+   data:inner.data,
+   failReads:false,
+   async get(path:string){
+    if(staleGets>0&&path.endsWith('meta.json')){
+     staleGets-=1;
+     return JSON.stringify({version:1,updatedAt:'2026-12-28T00:00:00.000Z',tokenHash:null,pairedAt:null,pairedBy:null,webhookUrl:null,webhookSecretSealed:null,usage:{day:'2026-12-28',calls:0,tokens:0}});
+    }
+    return inner.get(path);
+   },
+   async put(path:string,body:string){
+    await inner.put(path,body);
+    if(path.endsWith('meta.json'))staleGets=3;
+   },
+   list:inner.list.bind(inner),
+   listMeta:inner.listMeta.bind(inner)
+  };
+  setHqStoreForTests(store);
+  await updateJson(store,'office-internal/hq/live/meta.json',current=>({version:((current as {version?:number}|null)?.version??0)+1,updatedAt:'2026-12-28T00:00:00.000Z',tokenHash:'abc',pairedAt:null,pairedBy:null,webhookUrl:null,webhookSecretSealed:null,usage:{day:'2026-12-28',calls:0,tokens:0}}));
+  expect(JSON.parse(inner.data.get('office-internal/hq/live/meta.json')!).tokenHash).toBe('abc');
+  const paired=await pairHqBridge('a'.repeat(64),'admin-1');
+  expect(paired.paired).toBe(true);
+  expect((await loadHqMeta()).tokenHash).toBe('a'.repeat(64));
  });
 
  it('seals webhook secrets with a key derived from the existing server credential',()=>{

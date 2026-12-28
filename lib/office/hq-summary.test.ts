@@ -3,6 +3,7 @@ import {
  billingTonnes,ceoReviewTotal,emptyHqSummary,formatPerth,isExpiringSoon,isOpenClientDraft,
  isOpenClientInvoice,isUnpaidWorkerInvoice,isUnreviewedInvoiceMail,snapshotNeedsPaymentReview
 } from './hq-types';
+import {readFileSync} from 'node:fs';
 import {BILLING_HOURS_PER_TONNE} from './tonnage';
 
 describe('HQ live summary helpers',()=>{
@@ -53,5 +54,16 @@ describe('HQ live summary helpers',()=>{
  it('formats timestamps in Australia/Perth',()=>{
   expect(formatPerth('2026-12-21T04:00:00.000Z')).toContain('AWST');
   expect(formatPerth(null)).toBe('Цаг бүртгэгдээгүй');
+ });
+
+ it('reads production-safe worker, invoice, document, certificate, and induction columns first',()=>{
+  const source=readFileSync(new URL('./hq-summary.ts',import.meta.url),'utf8');
+  expect(source).toContain("workers:['id,full_name,is_active,account_enabled,created_at'");
+  expect(source).toContain("worker_invoices:['id,worker_id,invoice_number,status,period_start,period_end,paid_at,submitted_at,updated_at,created_at'");
+  expect(source).toContain("certificates:['id,worker_id,certificate_type,title,status,expires_on'");
+  expect(source).toContain("worker_documents:['id,worker_id,document_type,title,status,expires_on,created_at'");
+  expect(source).toContain("project_participations:['id,job_id,worker_id,induction_status,inducted_at,notes,updated_at'");
+  expect(source).not.toMatch(/from\('workers'\)\.select\('id,full_name,is_active,account_enabled,updated_at/);
+  expect(source).not.toMatch(/from\('worker_invoices'\)\.select\('id,worker_id,invoice_number,status,payment_status/);
  });
 });

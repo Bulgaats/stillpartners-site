@@ -4,7 +4,7 @@ import {emptyHqBoard,type HqAuditFinding,type HqBoard,type HqCommEntry,type HqHa
 import {hqCapability} from './hq-capability';
 import {emptyHqCostUsage,type HqCostUsage} from './hq-cost';
 import {getPerthIsoDate} from '@/lib/operations/dates';
-import {HqStorageError,createMemoryHqStore,readJson,updateJson,type HqObjectStore} from './hq-memory-store';
+import {HqStorageError,createMemoryHqStore,readJson,readJsonFresh,updateJson,type HqObjectStore} from './hq-memory-store';
 import {sealHqSecret,unsealHqSecret} from './hq-crypto';
 
 const BUCKET='invoices';
@@ -44,7 +44,7 @@ function supabaseStore():HqObjectStore{
  if(!db)throw new HqStorageError('HQ board storage needs the existing server credential.');
  const store:HqObjectStore={
   async get(path){
-   const {data,error}=await db.storage.from(BUCKET).download(path);
+   const {data,error}=await db.storage.from(BUCKET).download(path,{cacheNonce:crypto.randomUUID()},{cache:'no-store'});
    if(error){
     if(missingObject(error.message))return null;
     throw new HqStorageError('HQ board could not be read.');
@@ -182,11 +182,12 @@ async function upsertIndex(store:HqObjectStore,folder:HqFolder,item:IndexedItem)
   const stamp=listed.find(file=>itemIdFromPath(file.path)===item.id)?.updatedAt??'';
   const items=[item,...current.items.filter(row=>row.id!==item.id)];
   const next=await writeIndex(store,folder,items,current,{...(current.seen??{}),[item.id]:stamp});
-  const saved=await readJson<HqIndex>(store,indexPath(folder));
+  const saved=await readJsonFresh<HqIndex>(store,indexPath(folder),JSON.stringify(next));
   if(saved?.nonce===next.nonce&&indexKeepsItem(folder,saved,item))return;
+  if(saved&&saved.version>next.version&&indexKeepsItem(folder,saved,item))return;
  }
  await rebuildIndex(store,folder);
- const saved=await readJson<HqIndex>(store,indexPath(folder));
+ const saved=await readJsonFresh<HqIndex>(store,indexPath(folder));
  if(!saved||!indexKeepsItem(folder,saved,item))throw new HqStorageError('HQ board update conflicted. Retry.');
 }
 

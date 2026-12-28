@@ -48,6 +48,39 @@ async function allRows(fetchPage:(start:number,end:number)=>PromiseLike<{data:Ro
  return rows;
 }
 
+export const HQ_SUMMARY_SELECTS={
+ workers:['id,full_name,is_active,account_enabled,created_at','id,full_name,is_active,account_enabled,updated_at,created_at'],
+ worker_invoices:['id,worker_id,invoice_number,status,period_start,period_end,paid_at,submitted_at,updated_at,created_at','id,worker_id,invoice_number,status,payment_status,period_start,period_end,paid_at,submitted_at,updated_at,created_at'],
+ worker_documents:['id,worker_id,document_type,title,status,expires_on,created_at','id,worker_id,document_type,title,status,expires_on,updated_at,created_at'],
+ certificates:['id,worker_id,certificate_type,title,status,expires_on','id,worker_id,certificate_type,title,status,expires_on,updated_at,created_at'],
+ project_inductions:['id,job_id,worker_id,status,expires_on,marked_at,updated_at'],
+ project_participations:['id,job_id,worker_id,induction_status,inducted_at,notes,updated_at','id,job_id,worker_id,induction_status,inducted_at,notes,created_at']
+} as const;
+
+async function allRowsWithFallback(db:Awaited<ReturnType<typeof createServerSupabaseClient>>,table:string,selects:readonly string[],order:string,cap:number){
+ let last='';
+ for(const select of selects){
+  try{
+   return await allRows((a,b)=>db.from(table).select(select).order(order,{ascending:order==='id'}).range(a,b) as PromiseLike<{data:Row[]|null;error:{message:string}|null}>,cap);
+  }catch(error){
+   last=error instanceof Error?error.message:String(error);
+  }
+ }
+ throw new Error(last||`${table} could not be read`);
+}
+
+function inductionsFromParticipations(rows:Row[]):Row[]{
+ return rows.map(row=>({
+  id:row.id,
+  job_id:row.job_id,
+  worker_id:row.worker_id,
+  status:row.induction_status??row.status??'pending',
+  expires_on:row.expires_on??null,
+  marked_at:row.inducted_at??row.marked_at??null,
+  updated_at:row.updated_at??row.inducted_at??row.created_at??null
+ }));
+}
+
 function room(partial:HqRoom):HqRoom{
  return {...partial,notes:[...partial.notes,'Энэ өрөө зөвхөн уншина. Төлбөр, имэйл, бүртгэл эндээс өөрчлөгдөхгүй.']};
 }
@@ -79,7 +112,7 @@ export async function loadHqSummary(dbClient?:Awaited<ReturnType<typeof createSe
   safeQuery('sites',unavailable,()=>allRows((a,b)=>db.from('sites').select('id,client_id,name,suburb,updated_at').order('id').range(a,b),1000),[]),
   safeQuery('clients',unavailable,()=>allRows((a,b)=>db.from('clients').select('id,name,is_active,updated_at').order('id').range(a,b),1000),[]),
   safeQuery('jobs',unavailable,()=>allRows((a,b)=>db.from('jobs').select('id,client_id,site_id,site_name,title,status,project_status,updated_at').order('id').range(a,b),1000),[]),
-  safeQuery('worker_invoices',unavailable,()=>allRows((a,b)=>db.from('worker_invoices').select('id,worker_id,invoice_number,status,payment_status,period_start,period_end,paid_at,submitted_at,updated_at,created_at').order('updated_at',{ascending:false}).range(a,b),1000),[]),
+  safeQuery('worker_invoices',unavailable,()=>allRowsWithFallback(db,'worker_invoices',HQ_SUMMARY_SELECTS.worker_invoices,'updated_at',1000),[]),
   safeQuery('client_invoices',unavailable,()=>allRows((a,b)=>db.from('client_invoices').select('id,client_id,invoice_number,payment_status,period_start,period_end,paid_at,due_on,updated_at,created_at').order('updated_at',{ascending:false}).range(a,b),1000),[]),
   safeQuery('office_client_drafts',unavailable,()=>allRows((a,b)=>db.from('office_client_drafts').select('id,client_id,invoice_number,status,period_start,period_end,due_date,created_at,approved_at').order('created_at',{ascending:false}).range(a,b),500),[]),
   safeQuery('office_invoice_events',unavailable,()=>allRows((a,b)=>db.from('office_invoice_events').select('id,document_id,kind,source_digest,amount_cents,payment_date,reason,target_id,created_at').order('created_at',{ascending:false}).range(a,b),2000),[]),
@@ -92,10 +125,15 @@ export async function loadHqSummary(dbClient?:Awaited<ReturnType<typeof createSe
    if(!parsed.success)throw new Error('Invoice register needs attention');
    return {snapshot:parsed.data,exportedAt:String(data.exported_at),digest:String(data.source_digest)};
   },null),
-  safeQuery('workers',unavailable,()=>allRows((a,b)=>db.from('workers').select('id,full_name,is_active,account_enabled,updated_at,created_at').order('id').range(a,b),2000),[]),
-  safeQuery('project_inductions',unavailable,()=>allRows((a,b)=>db.from('project_inductions').select('id,job_id,worker_id,status,expires_on,marked_at,updated_at').order('updated_at',{ascending:false}).range(a,b),2000),[]),
-  safeQuery('worker_documents',unavailable,()=>allRows((a,b)=>db.from('worker_documents').select('id,worker_id,document_type,title,status,expires_on,updated_at,created_at').order('updated_at',{ascending:false}).range(a,b),2000),[]),
-  safeQuery('certificates',unavailable,()=>allRows((a,b)=>db.from('certificates').select('id,worker_id,certificate_type,title,status,expires_on,updated_at,created_at').order('updated_at',{ascending:false}).range(a,b),2000),[]),
+  safeQuery('workers',unavailable,()=>allRowsWithFallback(db,'workers',HQ_SUMMARY_SELECTS.workers,'id',2000),[]),
+  safeQuery('project_inductions',unavailable,async()=>{
+   try{return await allRowsWithFallback(db,'project_inductions',HQ_SUMMARY_SELECTS.project_inductions,'updated_at',2000);}
+   catch{
+    return inductionsFromParticipations(await allRowsWithFallback(db,'project_participations',HQ_SUMMARY_SELECTS.project_participations,'id',2000));
+   }
+  },[]),
+  safeQuery('worker_documents',unavailable,()=>allRowsWithFallback(db,'worker_documents',HQ_SUMMARY_SELECTS.worker_documents,'created_at',2000),[]),
+  safeQuery('certificates',unavailable,()=>allRowsWithFallback(db,'certificates',HQ_SUMMARY_SELECTS.certificates,'id',2000),[]),
   safeQuery('office_documents',unavailable,()=>allRows((a,b)=>db.from('office_documents').select('id,title,entity_type,category,status,expires_on,expiry_confirmed,updated_at,created_at').order('updated_at',{ascending:false}).range(a,b),2000),[]),
   safeQuery('office_document_files',unavailable,()=>allRows((a,b)=>db.from('office_document_files').select('id,document_id,filename,mime,bytes,status,created_at').eq('status','ready').order('created_at',{ascending:false}).range(a,b),1000),[]),
   safeQuery('office_company_records',unavailable,()=>allRows((a,b)=>db.from('office_company_records').select('id,kind,title,status,priority,due_date,next_action,source_ref,updated_at,created_at,detection').order('updated_at',{ascending:false}).range(a,b),2000),[]),

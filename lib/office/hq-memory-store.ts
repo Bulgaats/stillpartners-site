@@ -54,23 +54,53 @@ export async function writeJson(store:HqObjectStore,path:string,value:unknown){
  await store.put(path,JSON.stringify(value));
 }
 
-export async function updateJson<T extends {version:number}>(store:HqObjectStore,path:string,mutate:(current:T|null)=>T,attempts=4):Promise<T>{
+function wait(ms:number){
+ return new Promise(resolve=>setTimeout(resolve,ms));
+}
+
+export async function readJsonFresh<T>(store:HqObjectStore,path:string,expectedBody?:string,attempts=6):Promise<T|null>{
+ let last:T|null=null;
  for(let i=0;i<attempts;i++){
-  const current=await readJson<T>(store,path);
+  if(i)await wait(40*i);
+  const raw=await store.get(path);
+  if(raw==null){
+   if(!expectedBody)return null;
+   continue;
+  }
+  if(expectedBody&&raw===expectedBody)return JSON.parse(raw) as T;
+  try{last=JSON.parse(raw) as T;}
+  catch{
+   if(i===attempts-1)throw new HqStorageError('HQ board file is unreadable.');
+   continue;
+  }
+  if(!expectedBody)return last;
+ }
+ return last;
+}
+
+export async function updateJson<T extends {version:number}>(store:HqObjectStore,path:string,mutate:(current:T|null)=>T,attempts=4):Promise<T>{
+ let lastBody='';
+ for(let i=0;i<attempts;i++){
+  const current=await readJsonFresh<T>(store,path);
   const next=mutate(current);
   const body=JSON.stringify(next);
+  lastBody=body;
   await store.put(path,body);
-  for(let read=0;read<3;read++){
+  for(let read=0;read<6;read++){
+   if(read)await wait(40*read);
    const raw=await store.get(path);
    if(raw===body)return next;
-   if(raw){
-    try{
-     const saved=JSON.parse(raw) as T;
-     if(saved.version===next.version)return saved;
-     if(saved.version>next.version)break;
-    }catch{/* retry a stale or partial read */}
-   }
+   if(!raw)continue;
+   try{
+    const saved=JSON.parse(raw) as T;
+    if(saved.version>next.version)break;
+    if(saved.version===next.version&&raw===body)return next;
+    if(saved.version===next.version&&JSON.stringify(saved)===body)return saved;
+    /* Older versions are treated as stale reads, not as a lost write. */
+   }catch{/* retry a stale or partial read */}
   }
  }
+ const confirmed=await store.get(path);
+ if(confirmed===lastBody)return JSON.parse(confirmed) as T;
  throw new HqStorageError('HQ board update conflicted. Retry.');
 }
