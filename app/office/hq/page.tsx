@@ -16,10 +16,11 @@ export const viewport:Viewport={themeColor:'#040b14',width:'device-width',initia
 export const dynamic='force-dynamic';
 export const maxDuration=60;
 
-export default async function OfficeHqPage(){
+export default async function OfficeHqPage({searchParams}:{searchParams:Promise<{pair?:string}>}){
  const session=await getSessionProfile().catch(()=>null);
  if(!session)redirect('/login?next=%2Foffice%2Fhq');
  if(session.profile.role!=='admin'||!session.profile.is_active)redirect('/office');
  const summary=await loadHqSummary().catch(()=>hqLoadFailure());
- return <HqCommandCenter initial={summary}/>;
+ const pair=(await searchParams).pair??'';
+ return <HqCommandCenter initial={summary} pairHash={/^[a-f0-9]{64}$/.test(pair)?pair:''}/>;
 }

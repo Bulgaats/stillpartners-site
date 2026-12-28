@@ -2,7 +2,7 @@ import {describe,it,expect} from 'vitest';
 import {runLevel3Cycle} from './hq-cycle';
 import {syntheticEvidence,syntheticFixtureIsSafe,syntheticFixtureText,syntheticHqSummary} from './hq-synthetic';
 import {assertHqCloudCallAllowed,emptyHqCostUsage,hqAiMode,hqCostCaps,recordHqCloudCall} from './hq-cost';
-import {emptyHqBoard,hqCeoListedItems} from './hq-board';
+import {emptyHqBoard,hqCeoListedItems,liveBoardFromLegacy} from './hq-board';
 import {hqCapability} from './hq-capability';
 import {hqApiAuthStatus} from './hq-auth';
 import {assertHqCannotExecute,requireOwnerApproval} from './hq-rules';
@@ -32,18 +32,24 @@ describe('HQ Level 3 merge gates',()=>{
  });
 
  it('counts CEO panel items once across the grouped business sections',()=>{
-  const cycle=runLevel3Cycle(syntheticEvidence(),'2026-12-28T00:00:00.000Z');
   const board=emptyHqBoard(hqCapability({NODE_ENV:'test'}),'2026-12-28T00:00:00.000Z');
-  board.cycle=cycle;
-  board.approvals=[
-   {id:'11111111-1111-4111-8111-111111111111',action:'payment',target:'SYN-PAY-1001',summary:'Туршилтын төлбөрийн ноорог.',status:'pending',requestedAt:cycle.finishedAt,decidedAt:null,decidedBy:null},
-   {id:'22222222-2222-4222-8222-222222222222',action:'external_email',target:'SYN-MAIL-1001',summary:'Туршилтын имэйл ноорог.',status:'pending',requestedAt:cycle.finishedAt,decidedAt:null,decidedBy:null}
+  board.decisions=[
+   {id:'11111111-1111-4111-8111-111111111111',title:'Төлбөрийн ноорог',detail:'Эзэмшигчийн шийдвэр',action:'payment',target:'pay-1',status:'pending',requestedAt:'2026-12-28T00:00:00.000Z',decidedAt:null,decidedBy:null},
+   {id:'22222222-2222-4222-8222-222222222222',title:'Имэйл ноорог',detail:'Эзэмшигчийн шийдвэр',action:'external_email',target:'mail-1',status:'pending',requestedAt:'2026-12-28T00:00:00.000Z',decidedAt:null,decidedBy:null}
   ];
-  board.objectives=[{id:'obj-1',text:cycle.objective,createdAt:cycle.startedAt,status:'planned',assistantTaskId:null}];
+  board.tasks=[{id:'obj-1',text:'Өнөөдрийн ажил',urgency:'normal',department:'all',status:'queued',result:null,createdAt:'2026-12-28T00:00:00.000Z',updatedAt:'2026-12-28T00:00:00.000Z',claimedAt:null}];
+  board.approvals=board.decisions;
   const listed=hqCeoListedItems(board);
   expect(listed.pending).toHaveLength(2);
   expect(listed.active).toHaveLength(1);
   expect(listed.count).toBe(listed.pending.length+listed.active.length+listed.done.length);
+ });
+
+ it('ignores previously stored synthetic content on the live board',()=>{
+  const board=liveBoardFromLegacy({version:1,synthetic:true,objectives:[{id:'syn',text:'Туршилт',createdAt:'2026-12-28T00:00:00.000Z'}],approvals:[{id:'a',action:'payment',target:'SYN-PAY-1001',summary:'demo',status:'pending',requestedAt:'2026-12-28T00:00:00.000Z',decidedAt:null,decidedBy:null}]},hqCapability({NODE_ENV:'test'}));
+  expect(board.tasks).toEqual([]);
+  expect(board.decisions).toEqual([]);
+  expect(board.synthetic).toBe(false);
  });
 
   it('keeps synthetic room badges equal to the listed task cards',()=>{

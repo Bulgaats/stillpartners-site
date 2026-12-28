@@ -88,14 +88,21 @@ export function isUnpaidWorkerInvoice(row:{status?:string|null;payment_status?:s
  const status=String(row.status??'').toLowerCase();
  const payment=String(row.payment_status??'').toLowerCase();
  if(row.paid_at)return false;
- if(status==='paid'||payment==='paid'||payment==='cancelled')return false;
+ if(status==='paid'||status==='cancelled'||payment==='paid'||payment==='cancelled')return false;
  return true;
 }
 
 export function isOpenClientInvoice(row:{payment_status?:string|null;paid_at?:string|null}){
  const payment=String(row.payment_status??'').toLowerCase();
  if(row.paid_at)return false;
- return payment!=='paid'&&payment!=='cancelled';
+ return payment!=='paid'&&payment!=='cancelled'&&payment!=='draft';
+}
+
+export function clientInvoiceMoneyLabel(row:{payment_status?:string|null;paid_at?:string|null}){
+ const payment=String(row.payment_status??'').toLowerCase();
+ const sent=payment==='sent'||payment==='paid'||Boolean(row.paid_at);
+ const bank=payment==='paid'||Boolean(row.paid_at);
+ return `Илгээсэн: ${sent?'тийм':'үгүй'} · Шилжүүлэг: тодорхойгүй · Банк: ${bank?'бүртгэгдсэн':'бүртгэгдээгүй'}`;
 }
 
 export function isOpenClientDraft(status:string|null|undefined){

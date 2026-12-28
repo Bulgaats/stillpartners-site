@@ -1,5 +1,7 @@
 # Still Partners Office Manager
 
+HQ bridge contract: [HQ bridge](hq-bridge.md).
+
 Product direction and delivery priorities: [Office Manager direction](OFFICE_MANAGER_DIRECTION.md). Planned monitoring and cross-chat memory are distinguished there from implemented behaviour.
 
 Open https://www.stillpartners.net/office with the finance admin account. On iPhone use Safari, Share, Add to Home Screen. Operations admins retain the site/day work tools; financial records and Assistant are finance-admin only.

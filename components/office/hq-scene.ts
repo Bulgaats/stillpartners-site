@@ -51,6 +51,7 @@ export class HqScene{
  private pins:HTMLButtonElement[]=[];
  private summary:HqSummary|null=null;
  private cycle:HqLevel3Cycle|null=null;
+ private handoffs:{from:string;to:string}[]=[];
  private room:HqSceneRoom|null=null;
  private yaw=0;
  private pitch=1;
@@ -87,6 +88,10 @@ export class HqScene{
 
  setCycle(cycle:HqLevel3Cycle|null){
   this.cycle=cycle;
+ }
+
+ setHandoffs(handoffs:{from:string;to:string}[]){
+  this.handoffs=handoffs;
  }
 
  start(){
@@ -420,12 +425,12 @@ export class HqScene{
    head.rotation.x=.11+Math.sin(time*3+i)*.06;
    arms.forEach((arm,j)=>{arm.rotation.x=.055*Math.sin(time*9+j*Math.PI+i);});
   });
-  const active=new Set((this.cycle?.handoffs??[]).flatMap(item=>[item.fromDept,item.toDept]));
+  const active=new Set(this.handoffs.flatMap(item=>[item.from,item.to]));
   this.dots.forEach((dot,i)=>{
-   const live=!this.cycle||active.has(dot.to as 'hr'|'ops'|'finance'|'sales'|'audit')||dot.from==='ceo';
+   const live=active.has(dot.to)||active.has(dot.from);
    const speed=live?.42:.18;
    dot.mesh.position.z=3.6+(dot.length-7.2)*((time*speed+i*.23)%1);
-   dot.mesh.visible=live||!this.cycle;
+   dot.mesh.visible=live;
   });
   if(this.globe)this.globe.rotation.y=time*.34;
 

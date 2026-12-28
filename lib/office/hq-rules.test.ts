@@ -7,9 +7,7 @@ import {
  hoursArchiveMayDelete,inductionBlocksSite,invoiceMayArchive,occasionalPay,officialPayee,
  regularPayrun,requireOwnerApproval
 } from './hq-rules';
-import {decideApproval,emptyHqBoard,requestApproval} from './hq-board';
-
-const capability={cloudAi:false,macAssistant:false,hostedMail:false,status:'needs_configuration' as const,missing:['OFFICE_CLOUD_ENABLED'],note:'AI not configured',aiMode:'off_cost_protected' as const,caps:{enabled:false,dailyRequests:8,dailyMaxTokens:20000,dailyMaxUsd:1},usage:{day:'2026-12-27',requests:0,tokens:0,usd:0}};
+import {decideApproval,requestApproval} from './hq-board';
 
 describe('HQ office rules and approval gates',()=>{
  it('keeps archive as a filing cabinet and departments as agent teams',()=>{
@@ -38,7 +36,7 @@ describe('HQ office rules and approval gates',()=>{
 
  it('blocks payments, messages and deletion until the owner approves, and still refuses HQ execution',()=>{
   expect(()=>requireOwnerApproval('payment',null)).toThrow(/Owner approval required/);
-  let board=emptyHqBoard(capability);
+  let board:{approvals:import('./hq-rules').HqApproval[];updatedAt:string}={approvals:[],updatedAt:'2026-12-28T00:00:00.000Z'};
   board=requestApproval(board,'external_email','mail-1','Send client invoice');
   const pending=board.approvals[0];
   expect(()=>assertHqCannotExecute('external_email',pending)).toThrow(/Owner approval required/);

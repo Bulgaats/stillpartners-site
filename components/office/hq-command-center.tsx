@@ -3,8 +3,7 @@ import {useCallback,useEffect,useMemo,useRef,useState} from 'react';
 import Link from 'next/link';
 import {formatPerth,type HqRoomId,type HqSummary} from '@/lib/office/hq-types';
 import {agentsFor} from '@/lib/office/hq-org';
-import {hqCeoListedItems,type HqBoard,type HqCommandTarget,type HqCommandUrgency} from '@/lib/office/hq-board';
-import {syntheticHqSummary} from '@/lib/office/hq-synthetic';
+import {hqCeoListedItems,taskStatusLabel,type HqBoard,type HqCommandTarget,type HqCommandUrgency} from '@/lib/office/hq-board';
 import {HqScene} from './hq-scene';
 
 type OfficeState={summary:HqSummary;board:HqBoard;storage:string;note?:string};
@@ -17,7 +16,7 @@ const PRESETS=[
  {label:'Шинэ ажил / тендер шалгах',text:'Шинэ ажил / тендер шалгах',department:'sales' as const}
 ];
 
-export function HqCommandCenter({initial}:{initial:HqSummary}){
+export function HqCommandCenter({initial,pairHash=''}:{initial:HqSummary;pairHash?:string}){
  const canvasRef=useRef<HTMLCanvasElement>(null);
  const labelsRef=useRef<HTMLDivElement>(null);
  const sceneRef=useRef<HqScene|null>(null);
@@ -32,11 +31,9 @@ export function HqCommandCenter({initial}:{initial:HqSummary}){
  const [objective,setObjective]=useState('');
  const [urgency,setUrgency]=useState<HqCommandUrgency>('normal');
  const [department,setDepartment]=useState<HqCommandTarget>('all');
- const [synthetic,setSynthetic]=useState(false);
  const [submitted,setSubmitted]=useState(false);
- const [systemOpen,setSystemOpen]=useState(false);
  const [commsDept,setCommsDept]=useState('all');
- const [commsRound,setCommsRound]=useState('all');
+ const [pairState,setPairState]=useState<'idle'|'saving'|'done'|'error'>('idle');
 
  const room=panel!=='closed'&&panel!=='all'?panel:null;
  const panelOpen=panel!=='closed';
@@ -64,31 +61,30 @@ export function HqCommandCenter({initial}:{initial:HqSummary}){
   if(next.summary)setSummary(next.summary);
   if(next.board){
    setBoard(next.board);
-   setSynthetic(Boolean(next.board.synthetic));
-   const view=next.board.synthetic?syntheticHqSummary(next.board.cycle,next.summary?.today??summaryRef.current.today):next.summary;
+   const view=next.summary;
    if(view){
     const listed=hqCeoListedItems(next.board);
-    view.rooms.ceo.count=listed.count;
-    view.rooms.ceo.warn=listed.count>0;
+    view.rooms.ceo.count=listed.pending.length+listed.active.length;
+    view.rooms.ceo.warn=view.rooms.ceo.count>0;
     setSummary(view);
     sceneRef.current?.setSummary(view);
    }
-   sceneRef.current?.setCycle(next.board.cycle);
+   sceneRef.current?.setHandoffs(next.board.handoffs??[]);
   }else if(next.summary){
    setSummary(next.summary);
   }
  },[]);
 
- const refresh=useCallback(async()=>{
-  setBusy(true);setError('');
+ const refresh=useCallback(async(quiet=false)=>{
+  if(!quiet){setBusy(true);setError('');}
   try{
    const res=await fetch('/api/office/hq/office',{cache:'no-store'});
    if(res.status===401){window.location.href='/login?next=%2Foffice%2Fhq';return;}
    if(!res.ok)throw new Error('load');
    applyOffice(await res.json() as OfficeState);
   }catch{
-   setError('Оффис шинэчлэгдсэнгүй. Дахин оролдоно уу.');
-  }finally{setBusy(false);}
+   if(!quiet)setError('Оффис шинэчлэгдсэнгүй. Дахин оролдоно уу.');
+  }finally{if(!quiet)setBusy(false);}
  },[applyOffice]);
 
  const post=useCallback(async(body:Record<string,unknown>)=>{
@@ -105,13 +101,48 @@ export function HqCommandCenter({initial}:{initial:HqSummary}){
   }finally{setBusy(false);}
  },[applyOffice,refresh]);
 
- const submitCommand=useCallback(()=>{
+ const submitCommand=useCallback(async()=>{
   if(objective.trim().length<3)return;
-  setSubmitted(true);
-  void post({action:'objective',objective,urgency,department,synthetic});
- },[department,objective,post,synthetic,urgency]);
+  setBusy(true);setError('');setSubmitted(false);
+  try{
+   const res=await fetch('/api/office/hq/office',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action:'objective',objective,urgency,department})});
+   if(res.status===401){window.location.href='/login?next=%2Foffice%2Fhq';return;}
+   const data=await res.json() as OfficeState&{error?:string};
+   if(!res.ok)throw new Error(data.error||'request');
+   applyOffice(data);
+   setSubmitted(true);
+   setObjective('');
+  }catch(err){
+   setError(err instanceof Error?err.message:'Даалгавар хадгалагдсангүй.');
+  }finally{setBusy(false);}
+ },[applyOffice,department,objective,urgency]);
+
+ const confirmPair=useCallback(async()=>{
+  if(!pairHash)return;
+  setPairState('saving');
+  try{
+   const res=await fetch('/api/office/hq/pair',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action:'pair',hash:pairHash})});
+   if(!res.ok)throw new Error('pair');
+   setPairState('done');
+   await refresh(true);
+  }catch{setPairState('error');}
+ },[pairHash,refresh]);
+
+ const revokePair=useCallback(async()=>{
+  setPairState('saving');
+  try{
+   const res=await fetch('/api/office/hq/pair',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action:'revoke'})});
+   if(!res.ok)throw new Error('revoke');
+   setPairState('idle');
+   await refresh(true);
+  }catch{setPairState('error');}
+ },[refresh]);
 
  useEffect(()=>{void refresh();},[refresh]);
+ useEffect(()=>{
+  const timer=window.setInterval(()=>{void refresh(true);},8000);
+  return()=>window.clearInterval(timer);
+ },[refresh]);
 
  useEffect(()=>{
   const canvas=canvasRef.current,labels=labelsRef.current;
@@ -132,11 +163,13 @@ export function HqCommandCenter({initial}:{initial:HqSummary}){
  },[openRoom]);
 
  useEffect(()=>{sceneRef.current?.setSummary(summary);},[summary]);
- useEffect(()=>{sceneRef.current?.setCycle(board?.cycle??null);},[board]);
+ useEffect(()=>{sceneRef.current?.setHandoffs(board?.handoffs??[]);},[board]);
  useEffect(()=>{sceneRef.current?.resize();},[panelOpen]);
 
  useEffect(()=>{
   const onKey=(e:KeyboardEvent)=>{
+   const target=e.target as HTMLElement|null;
+   if(target&&(target.tagName==='INPUT'||target.tagName==='TEXTAREA'||target.tagName==='SELECT'||target.isContentEditable))return;
    if(e.key==='Escape')goHome();
    if(e.key==='+'||e.key==='=')sceneRef.current?.zoomBy(1.18);
    if(e.key==='-'||e.key==='_')sceneRef.current?.zoomBy(.85);
@@ -145,19 +178,17 @@ export function HqCommandCenter({initial}:{initial:HqSummary}){
   return()=>window.removeEventListener('keydown',onKey);
  },[goHome]);
 
- const capability=board?.capability;
- const cycle=board?.cycle??null;
  const active=room?summary.rooms[room]:null;
  const listed=board?hqCeoListedItems(board):{pending:[],active:[],done:[],count:0};
  const pending=listed.pending;
  const doneItems=listed.done;
  const activeItems=listed.active;
  const stamp=(value:string|null|undefined)=>value?formatPerth(value):'';
- const comms=useMemo(()=>(cycle?.comms??[]).filter(item=>(commsDept==='all'||item.department===commsDept)&&(commsRound==='all'||item.round===commsRound)),[cycle,commsDept,commsRound]);
+ const comms=useMemo(()=>(board?.comms??[]).filter(item=>commsDept==='all'||item.department===commsDept),[board,commsDept]);
  const roomAgents=room?agentsFor(room):[];
  const showBusiness=panel==='all'||room==='ceo';
 
- return <main className={`hq${panelOpen?' panel-open':''}${synthetic?' synthetic':''}`}>
+ return <main className={`hq${panelOpen?' panel-open':''}`}>
   <header className="hq-top">
    <div>
     <p className="hq-brand"><strong className="hq-mark">◩</strong> STILL PARTNERS</p>
@@ -178,7 +209,7 @@ export function HqCommandCenter({initial}:{initial:HqSummary}){
   <footer className="hq-foot">
    <div>
     <small>ЭХ МЭДЭЭ　{summary.today.replaceAll('-','.')}</small>
-    <small>{(synthetic||board?.synthetic)?'Туршилтын өгөгдөл · бодит бүртгэл биш':'Шууд бүртгэл · зөвхөн уншина'}</small>
+    <small>Шууд бүртгэл · {formatPerth(summary.generatedAt)}</small>
    </div>
    <nav className="hq-nav">
     <button type="button" onClick={goHome}>Төв</button>
@@ -188,11 +219,22 @@ export function HqCommandCenter({initial}:{initial:HqSummary}){
    </nav>
    <small className="hq-tip">Чирж эргүүлнэ · Алба сонгоно</small>
   </footer>
+  {pairHash&&pairState!=='done'&&!panelOpen&&<section className="hq-fallback">
+   <p>Гадаад туслахыг энэ оффистой холбох уу? Холбосны дараа туслах зөвхөн HQ самбарын даалгавар уншиж, үр дүн нийтэлнэ. Төлбөр, имэйл, устгал хийхгүй.</p>
+   <button type="button" className="hq-main" disabled={pairState==='saving'} onClick={()=>void confirmPair()}>Холболтыг баталгаажуулах</button>
+   {pairState==='error'&&<p className="hq-error">Холболт хадгалагдсангүй.</p>}
+  </section>}
   {panelOpen&&<aside className="hq-panel" role="dialog" aria-label={panel==='all'?'Бүх ажил':active?.label}>
    <button type="button" className="hq-close" onClick={goHome} aria-label="Хаах">✕</button>
    <small>STILL PARTNERS　/　HQ</small>
    <h2>{panel==='all'?'Бүх ажил':active?.label}</h2>
    {error&&<p className="hq-error" role="alert">{error}</p>}
+   {pairHash&&pairState!=='done'&&<section className="hq-system">
+    <p>Гадаад туслахыг энэ оффистой холбох уу? Холбосны дараа туслах зөвхөн HQ самбарын даалгавар уншиж, үр дүн нийтэлнэ. Төлбөр, имэйл, устгал хийхгүй.</p>
+    <button type="button" className="hq-main" disabled={pairState==='saving'} onClick={()=>void confirmPair()}>Холболтыг баталгаажуулах</button>
+    {pairState==='error'&&<p className="hq-error">Холболт хадгалагдсангүй.</p>}
+   </section>}
+   {board?.paired&&<p className="hq-calm">Гадаад туслах холбогдсон. <button type="button" className="hq-system-link" onClick={()=>void revokePair()}>Холболтыг цуцлах</button></p>}
    {showBusiness&&<>
     <h3>Даалгавар өгөх</h3>
     <form onSubmit={e=>{e.preventDefault();submitCommand();}}>
@@ -211,20 +253,20 @@ export function HqCommandCenter({initial}:{initial:HqSummary}){
      <div className="hq-presets">{PRESETS.map(item=><button key={item.label} type="button" onClick={()=>{setObjective(item.text);setDepartment(item.department);}}>{item.label}</button>)}</div>
      <button type="submit" className="hq-main" disabled={busy||objective.trim().length<3}>Илгээх</button>
     </form>
-    {submitted&&<p className="hq-calm">CEO хүлээж авлаа · бэлэн болмогц мэдэгдэнэ</p>}
-    <small>НЭЭЛТТЭЙ {listed.count}　/　НИЙТ {listed.count}</small>
+    {submitted&&<p className="hq-calm">Даалгавар хадгалагдлаа · туслах үр дүнг энд нийтэлнэ</p>}
+    <small>НЭЭЛТТЭЙ {listed.pending.length+listed.active.length}　/　НИЙТ {listed.count}</small>
     <h3>Шийдвэр хэрэгтэй</h3>
     {pending.length?pending.map(item=><article className="hq-task" key={item.id}>
-     <strong>{item.action==='payment'?'Төлбөрийн ноорог':item.action==='external_email'?'Клиент имэйл ноорог':item.summary}</strong>
-     <p>{item.summary}</p>
+     <strong>{item.title}</strong>
+     <p>{item.detail}</p>
      <span className="hq-status">Зөвшөөрөл хүлээж байна</span>
-     <button type="button" onClick={()=>void post({action:'decide_approval',id:item.id,decision:'approved'})}>Зөвшөөрөх</button>
-     <button type="button" onClick={()=>void post({action:'decide_approval',id:item.id,decision:'rejected'})}>Татгалзах</button>
+     <button type="button" onClick={()=>void post({action:'decide_approval',id:item.id,decision:'approved'})}>Шийдвэрийг бүртгэх · төлбөр, илгээлт хийхгүй</button>
+     <button type="button" onClick={()=>void post({action:'decide_approval',id:item.id,decision:'rejected'})}>Татгалзсаныг бүртгэх · юу ч илгээхгүй</button>
     </article>):<p className="hq-empty">Одоогоор шийдвэр хүлээсэн ажил алга.</p>}
     <h3>Хийгдэж байна</h3>
-    {activeItems.length?activeItems.slice(0,6).map(item=><article className="hq-task" key={item.id}><strong>{item.title}</strong><p>{item.detail}</p></article>):<p className="hq-empty">Идэвхтэй ажил алга.</p>}
+    {activeItems.length?activeItems.map(item=><article className="hq-task" key={item.id}><strong>{item.title}</strong><p>{item.detail}</p><span className="hq-status">{taskStatusLabel(item.status)}</span></article>):<p className="hq-empty">Идэвхтэй ажил алга.</p>}
     <h3>Болсон</h3>
-    {doneItems.length?doneItems.slice(0,6).map(item=><article className="hq-task" key={item.id}><strong>✓ {item.title}</strong><p>{item.detail}</p></article>):<p className="hq-empty">Дууссан ажил хараахан алга.</p>}
+    {doneItems.length?doneItems.map(item=><article className="hq-task" key={item.id}><strong>✓ {item.title}</strong><p>{item.detail}</p></article>):<p className="hq-empty">Дууссан ажил хараахан алга.</p>}
    </>}
    {room&&room!=='ceo'&&active&&<>
     <p className="hq-summary">{active.records.length?active.summary:'Энэ өрөөнд харуулах нээлттэй бүртгэл алга.'}</p>
@@ -238,15 +280,6 @@ export function HqCommandCenter({initial}:{initial:HqSummary}){
      {item.href&&<Link href={item.href}>Нээх</Link>}
     </article>):<p className="hq-empty">Энэ өрөөнд харуулах нээлттэй бүртгэл алга.</p>}
     {roomAgents.length>0&&roomAgents.map(agent=><article className="hq-record" key={agent.id}><strong>{agent.name}</strong><p>{agent.duty}</p></article>)}
-    {room==='audit'&&<>
-     <button type="button" className="hq-system-link" onClick={()=>setSystemOpen(v=>!v)}>Системийн төлөв</button>
-     {systemOpen&&<div className="hq-system">
-      <p>AI: {capability?.aiMode??'off_cost_protected'}</p>
-      <p>Хязгаар: {capability?`${capability.usage.requests}/${capability.caps.dailyRequests} хүсэлт · ${capability.usage.tokens}/${capability.caps.dailyMaxTokens} токен · $${capability.usage.usd}/$${capability.caps.dailyMaxUsd}`:'ачаалж байна'}</p>
-      <button type="button" aria-pressed={synthetic} onClick={()=>setSynthetic(v=>!v)}>{synthetic?'Туршилтын горим асаалттай':'Туршилтын горим'}</button>
-      <button type="button" disabled={busy} onClick={()=>{setSynthetic(true);setSubmitted(true);void post({action:'synthetic_cycle',objective:objective||undefined});}}>Туршилтын мөчлөг ажиллуулах</button>
-     </div>}
-    </>}
    </>}
    {(showBusiness||room)&&<>
     <h3>Харилцаа</h3>
@@ -260,25 +293,15 @@ export function HqCommandCenter({initial}:{initial:HqSummary}){
       <option value="sales">Борлуулалт</option>
       <option value="audit">Аудит</option>
      </select>
-     <select value={commsRound} onChange={e=>setCommsRound(e.target.value)} aria-label="Үе шат шүүх">
-      <option value="all">Бүх үе</option>
-      <option value="round1">1-р тойрог</option>
-      <option value="round2">2-р тойрог</option>
-      <option value="audit">Аудит</option>
-     </select>
     </div>
     {comms.length?comms.map(item=><article className="hq-record" key={item.id}>
      <strong>{item.sender} → {item.receiver}</strong>
      <p>{item.message}</p>
      {stamp(item.at)&&<small>{stamp(item.at)}</small>}
     </article>):<p className="hq-empty">Харилцаа хараахан алга.</p>}
-    {cycle&&showBusiness&&<>
-     <h3>Эх өгөгдөл</h3>
-     {cycle.audit.sourceData.map(item=><article className="hq-record" key={item.title}><strong>{item.title}</strong><p>{item.detail}</p></article>)}
-     <h3>Банкны баталгаажсан орлого</h3>
-     {cycle.audit.bankReceipts.map(item=><article className="hq-record" key={item.title}><strong>{item.title}</strong><p>{item.detail}</p></article>)}
+    {showBusiness&&<>
      <h3>Хараат бус аудитын дүгнэлт</h3>
-     {cycle.audit.findings.map(item=><article className="hq-record" key={item.title}><strong>{item.title}</strong><p>{item.detail}</p></article>)}
+     {(board?.audit??[]).length?(board?.audit??[]).map(item=><article className="hq-record" key={item.id}><strong>{item.title}</strong><p>{item.detail}</p>{stamp(item.at)&&<small>{stamp(item.at)}</small>}</article>):<p className="hq-empty">Аудитын дүгнэлт хараахан нийтлэгдээгүй.</p>}
     </>}
    </>}
   </aside>}
