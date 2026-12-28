@@ -1,4 +1,5 @@
 import {BILLING_HOURS_PER_TONNE} from './tonnage';
+import {workspaceHref} from './hq-workspace';
 
 export const HQ_TIMEZONE='Australia/Perth';
 export const HQ_EXPIRY_DAYS=30;
@@ -153,14 +154,14 @@ export function emptyHqSummary(today:string,generatedAt=new Date().toISOString()
   generatedAt,today,source:'live',unavailable:['HQ summary'],
   handoffs:HQ_HANDOFFS,
   rooms:{
-   owner:blank('owner','Эзэмшигч','Эзэмшигч',[{href:'/office',label:'Оффис нээх'}]),
-   ceo:blank('ceo','CEO · Захирал','CEO',[{href:'/office',label:'Оффис нээх'}]),
-   hr:blank('hr','Хүний нөөц','Хүний нөөц',[{href:'/office',label:'Компанийн бүртгэл'},{href:'/office/connections',label:'Холболт'}]),
-   ops:blank('ops','Үйл ажиллагаа','Үйл ажиллагаа',[{href:'/operations',label:'Үйл ажиллагаа нээх'},{href:'/office',label:'Өдрийн бүртгэл'}]),
-   finance:blank('finance','Санхүү','Санхүү',[{href:'/office/payrun',label:'Төлбөрийн дэлгэц'},{href:'/office/mail?view=invoices',label:'Ирсэн инвойс'},{href:'/office?view=invoices',label:'Харилцагчийн нэхэмжлэх'}]),
-   sales:blank('sales','Борлуулалт','Борлуулалт',[{href:'/office/hq',label:'Тендер нээх'},{href:'/office',label:'Ажлын хайрцаг'}]),
-   archive:blank('archive','Дундын Архив','Архив',[{href:'/office',label:'Баримт нээх'},{href:'/office/mail',label:'Имэйлийн эх сурвалж'}]),
-   audit:blank('audit','Аудит','Аудит',[{href:'/office',label:'Оффис нээх'},{href:'/office/payrun',label:'Төлбөр тулгах'}])
+   owner:blank('owner','Эзэмшигч','Эзэмшигч',[{href:workspaceHref({room:'ops',view:'daily'}),label:'Үйл ажиллагаа'}]),
+   ceo:blank('ceo','CEO · Захирал','CEO',[{href:workspaceHref({room:'ops',view:'daily'}),label:'Үйл ажиллагаа'},{href:workspaceHref({room:'finance',view:'payrun'}),label:'Санхүү'},{href:workspaceHref({room:'sales',view:'tenders'}),label:'Борлуулалт'}]),
+   hr:blank('hr','Хүний нөөц','Хүний нөөц',[{href:workspaceHref({room:'hr',view:'roster'}),label:'Компанийн бүртгэл'},{href:workspaceHref({room:'hr',view:'connections'}),label:'Холболт'}]),
+   ops:blank('ops','Үйл ажиллагаа','Үйл ажиллагаа',[{href:workspaceHref({room:'ops',view:'daily'}),label:'Үйл ажиллагаа нээх'},{href:workspaceHref({room:'ops',view:'history'}),label:'Өдрийн бүртгэл'}]),
+   finance:blank('finance','Санхүү','Санхүү',[{href:workspaceHref({room:'finance',view:'payrun'}),label:'Төлбөрийн дэлгэц'},{href:workspaceHref({room:'finance',view:'incoming'}),label:'Ирсэн инвойс'},{href:workspaceHref({room:'finance',view:'clients'}),label:'Харилцагчийн нэхэмжлэх'}]),
+   sales:blank('sales','Борлуулалт','Борлуулалт',[{href:workspaceHref({room:'sales',view:'tenders'}),label:'Тендер нээх'},{href:workspaceHref({room:'sales',view:'inbox'}),label:'Ажлын хайрцаг'}]),
+   archive:blank('archive','Дундын Архив','Архив',[{href:workspaceHref({room:'archive',view:'documents'}),label:'Баримт нээх'},{href:workspaceHref({room:'archive',view:'mail'}),label:'Имэйлийн эх сурвалж'}]),
+   audit:blank('audit','Аудит','Аудит',[{href:workspaceHref({room:'audit',view:'findings'}),label:'Дүгнэлт нээх'},{href:workspaceHref({room:'audit',view:'reconcile'}),label:'Төлбөр тулгах'}])
   }
  };
 }

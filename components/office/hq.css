@@ -59,15 +59,34 @@
 .hq.panel-open .hq-foot{right:min(442px,98%)}
 .hq.panel-open .hq-tip{display:none}
 @media (min-width:721px){
- .hq.tender-brief .hq-panel{width:calc(66.666vw - 18px);padding:28px 32px}
- .hq.tender-brief.panel-open .hq-stage,.hq.tender-brief.panel-open .hq-foot{right:66.666vw}
- .hq.tender-brief .hq-tender-brief h3{font-size:26px;line-height:1.3;margin:8px 0 12px}
- .hq.tender-brief .hq-tender-card{grid-template-columns:84px 1fr;gap:18px;padding:20px 22px}
- .hq.tender-brief .hq-tender-rank{font-size:44px}
- .hq.tender-brief .hq-tender-card>div>strong{font-size:22px;line-height:1.35}
- .hq.tender-brief .hq-tender-line{font-size:16px;line-height:1.6}
- .hq.tender-brief .hq-summary{font-size:16px}
+ .hq.workspace-open .hq-panel{width:calc(66.666vw - 18px);padding:28px 32px}
+ .hq.workspace-open.panel-open .hq-stage,
+ .hq.workspace-open.panel-open .hq-top,
+ .hq.workspace-open.panel-open .hq-foot{right:66.666vw}
+ .hq.workspace-open.panel-open .hq-top{left:12px}
+ .hq.workspace-open.panel-open .hq-foot{left:12px;width:auto;max-width:calc(33.334vw - 24px);flex-wrap:wrap;align-items:flex-end;justify-content:flex-start;gap:8px;overflow:hidden}
+ .hq.workspace-open.panel-open .hq-foot>div{max-width:100%}
+ .hq.workspace-open.panel-open .hq-foot small{letter-spacing:0}
+ .hq.workspace-open.panel-open .hq-nav{flex-wrap:wrap;max-width:100%}
+ .hq.workspace-open.panel-open .hq-nav button{padding:8px 10px;font-size:13px}
+ .hq.workspace-open .hq-tender-brief h3{font-size:26px;line-height:1.3;margin:8px 0 12px}
+ .hq.workspace-open .hq-tender-card{grid-template-columns:84px 1fr;gap:18px;padding:20px 22px}
+ .hq.workspace-open .hq-tender-rank{font-size:44px}
+ .hq.workspace-open .hq-tender-card>div>strong{font-size:22px;line-height:1.35}
+ .hq.workspace-open .hq-tender-line{font-size:16px;line-height:1.6}
+ .hq.workspace-open .hq-summary{font-size:16px}
 }
+.hq-panel .hq-work{min-width:0}
+.hq-panel .hq-work-tabs{margin:8px 0 14px}
+.hq-panel .hq-work-tabs button,.hq-work .hq-tender-back,.hq-payday button,.hq-payday input{width:auto!important}
+.hq-payday{display:flex;gap:8px;align-items:end;flex-wrap:wrap;margin:10px 0}
+.hq-payday label{display:grid;gap:4px;color:#b5d7e5;flex:1}
+.hq .hq-embed.ember{min-height:0;padding:0;background:transparent;color:#f1f3f5}
+.hq .hq-embed .ember-nav,.hq .hq-embed .ember-top{display:none}
+.hq-panel .hq-embed button,.hq-panel .hq-embed a,.hq-panel .hq-embed input,.hq-panel .hq-embed select,.hq-panel .hq-embed textarea{width:auto;display:revert;margin:0;text-align:inherit}
+.hq .hq-embed button,.hq .hq-embed input,.hq .hq-embed select,.hq .hq-embed textarea{background:#242a32;color:#f1f3f5;border:1px solid #3c444f}
+.hq .hq-embed .ember-primary,.hq .hq-embed .dashboard-button-primary{background:#ff863e;color:#22150d;border-color:#ff863e;width:100%}
+.hq-connections form{margin:8px 0}
 @media (max-width:720px){
  .hq-top{top:14px}
  .hq-foot{bottom:14px;flex-wrap:wrap;justify-content:center}

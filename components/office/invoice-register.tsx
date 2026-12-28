@@ -19,8 +19,8 @@ import {useRouter} from 'next/navigation';
 import {importOfficeInvoiceSnapshot} from '@/app/actions/invoice-snapshot';
 import {supplierGroupKey,type InvoiceSnapshot} from '@/lib/office/invoice-snapshot';
 const money=(v:number|null)=>v===null?'Unknown':new Intl.NumberFormat('en-AU',{style:'currency',currency:'AUD'}).format(v/100);
-export function InvoiceRegister({snapshot,events,today,sync,data,dedicatedPayrun=false}:{dedicatedPayrun?:boolean;data:OfficeData;snapshot:InvoiceSnapshot|null;events:InvoiceEvent[];today:string;sync:MacSync}){
- const params=useSearchParams();const [periodMode,setPeriodMode]=useState(()=>params.has('from')&&!params.get('payday')?'all':'payrun');const [payday,setPayday]=useState(()=>{const p=params.get('payday');return p&&validDate(p)?p:upcomingPayday(today);});const period=payrunPeriod(payday);
+export function InvoiceRegister({snapshot,events,today,sync,data,dedicatedPayrun=false,initialPayday}:{dedicatedPayrun?:boolean;initialPayday?:string;data:OfficeData;snapshot:InvoiceSnapshot|null;events:InvoiceEvent[];today:string;sync:MacSync}){
+ const params=useSearchParams();const [periodMode,setPeriodMode]=useState(()=>params.has('from')&&!params.get('payday')&&!initialPayday?'all':'payrun');const [payday,setPayday]=useState(()=>{if(initialPayday&&validDate(initialPayday))return initialPayday;const p=params.get('payday');return p&&validDate(p)?p:upcomingPayday(today);});const period=payrunPeriod(payday);
  const router=useRouter();const [search,setSearch]=useState('');const [kind,setKind]=useState('invoice');const [status,setStatus]=useState('all');const [pending,start]=useTransition();const [notice,setNotice]=useState('');
  const [paymentSection,setPaymentSection]=useState<'to-pay'|'paid'|'archived'|'later'>(()=>params.get('payments')==='paid'?'paid':'to-pay');
  const [confirmed,setConfirmed]=useState<InvoiceEvent[]>([]);

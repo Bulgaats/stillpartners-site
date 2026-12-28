@@ -1,4 +1,5 @@
 'use client';
+import type {ReactNode} from 'react';
 import {formatPerth} from '@/lib/office/hq-types';
 import {latestRankedTenderAt,workStatusLabel,type HqRankedTender} from '@/lib/office/hq-tenders';
 import {HqDecisionActions} from './hq-decision-actions';
@@ -12,10 +13,13 @@ function DetailLine({label,text,urls}:{label:string|null;text:string;urls:string
  return <p className="hq-tender-line"><strong>{label}</strong> {text}</p>;
 }
 
-export function HqTenderBrief({items,busy,onBack,onDecide}:{items:HqRankedTender[];busy?:boolean;onBack:()=>void;onDecide:(id:string,decision:'approved'|'rejected')=>void}){
+export function HqTenderBrief({items,busy,onBack,onDecide,toolbar}:{items:HqRankedTender[];busy?:boolean;onBack:()=>void;onDecide:(id:string,decision:'approved'|'rejected')=>void;toolbar?:ReactNode}){
  const latest=latestRankedTenderAt(items);
  return <section className="hq-tender-brief">
-  <button type="button" className="hq-tender-back" onClick={onBack}>← Буцах</button>
+  <div className="hq-command-row">
+   <button type="button" className="hq-tender-back" onClick={onBack}>← Буцах</button>
+   {toolbar}
+  </div>
   <h3>Борлуулалтын агентын танилцуулга — тендерийн боломжууд</h3>
   <p className="hq-summary">Бид толгой тендерт шууд орохгүй — үнэ авч буй барилгачдад ган арматурын угсралтын үнэ өгнө. Эрэмбэ: манайд хамгийн тохирохоос эхлэн.</p>
   {latest&&<small>Шинэчилсэн · {formatPerth(latest)}</small>}

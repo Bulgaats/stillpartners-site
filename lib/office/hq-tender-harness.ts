@@ -1,6 +1,7 @@
 import {emptyHqBoard,type HqBoard,type HqOwnerDecision,type HqPublishedWork} from './hq-board';
 import {hqCapability} from './hq-capability';
 import {emptyHqSummary,type HqSummary} from './hq-types';
+import {workspaceHref} from './hq-workspace';
 
 const AT='2026-12-28T04:10:00.000Z';
 
@@ -12,7 +13,7 @@ export function hqTenderHarnessSummary():HqSummary{
  const summary=emptyHqSummary('2026-12-28',AT);
  summary.unavailable=[];
  summary.rooms.sales.summary='Борлуулалтын өрөө.';
- summary.rooms.sales.links=[{href:'/office/hq',label:'Тендер нээх'},{href:'/office',label:'Ажлын хайрцаг'}];
+ summary.rooms.sales.links=[{href:workspaceHref({room:'sales',view:'tenders'}),label:'Тендер нээх'},{href:workspaceHref({room:'sales',view:'inbox'}),label:'Ажлын хайрцаг'}];
  summary.rooms.sales.records=[{id:'plain-sales',title:'Шинэ ажил шалгах',detail:'Энгийн борлуулалтын ажил',at:AT}];
  return summary;
 }
