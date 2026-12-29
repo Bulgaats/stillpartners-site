@@ -3,6 +3,7 @@ import {useSearchParams} from 'next/navigation';
 import {PayrunSummary} from './payrun-summary';
 import {upcomingPayday,payrunPeriod,invoiceInPayrun,isRegularPayday,payrollWorkBucket} from '@/lib/office/payrun';
 import {invoicePeriod} from '@/lib/office/reconciliation';
+import {isBaselineArchivedSnapshot} from '@/lib/office/invoice-baseline';
 import {paymentReadiness} from '@/lib/office/payment-readiness';
 import {validDate} from '@/lib/office/foundation';
 import {InvoiceReconciliation} from "./invoice-reconciliation";
@@ -19,8 +20,8 @@ import {useRouter} from 'next/navigation';
 import {importOfficeInvoiceSnapshot} from '@/app/actions/invoice-snapshot';
 import {supplierGroupKey,type InvoiceSnapshot} from '@/lib/office/invoice-snapshot';
 const money=(v:number|null)=>v===null?'Unknown':new Intl.NumberFormat('en-AU',{style:'currency',currency:'AUD'}).format(v/100);
-export function InvoiceRegister({snapshot,events,today,sync,data,dedicatedPayrun=false}:{dedicatedPayrun?:boolean;data:OfficeData;snapshot:InvoiceSnapshot|null;events:InvoiceEvent[];today:string;sync:MacSync}){
- const params=useSearchParams();const [periodMode,setPeriodMode]=useState(()=>params.has('from')&&!params.get('payday')?'all':'payrun');const [payday,setPayday]=useState(()=>{const p=params.get('payday');return p&&validDate(p)?p:upcomingPayday(today);});const period=payrunPeriod(payday);
+export function InvoiceRegister({snapshot,events,today,sync,data,dedicatedPayrun=false,initialPayday}:{dedicatedPayrun?:boolean;initialPayday?:string;data:OfficeData;snapshot:InvoiceSnapshot|null;events:InvoiceEvent[];today:string;sync:MacSync}){
+ const params=useSearchParams();const [periodMode,setPeriodMode]=useState(()=>params.has('from')&&!params.get('payday')&&!initialPayday?'all':'payrun');const [payday,setPayday]=useState(()=>{if(initialPayday&&validDate(initialPayday))return initialPayday;const p=params.get('payday');return p&&validDate(p)?p:upcomingPayday(today);});const period=payrunPeriod(payday);
  const router=useRouter();const [search,setSearch]=useState('');const [kind,setKind]=useState('invoice');const [status,setStatus]=useState('all');const [pending,start]=useTransition();const [notice,setNotice]=useState('');
  const [paymentSection,setPaymentSection]=useState<'to-pay'|'paid'|'archived'|'later'>(()=>params.get('payments')==='paid'?'paid':'to-pay');
  const [confirmed,setConfirmed]=useState<InvoiceEvent[]>([]);
@@ -29,7 +30,7 @@ export function InvoiceRegister({snapshot,events,today,sync,data,dedicatedPayrun
  async function copyDescription(value:string){try{await navigator.clipboard.writeText(value);setNotice('Гүйлгээний утгыг хууллаа.');}catch{setNotice('Хуулж чадсангүй. Харагдаж буй инвойсын дугаарыг сонгоод хуулна уу.');}}
  function selectPaymentSection(section:'to-pay'|'paid'|'archived'|'later'){setPaymentSection(section);requestAnimationFrame(()=>{listHeading.current?.scrollIntoView({block:'center'});listHeading.current?.focus({preventScroll:true});});}
  const effectiveEvents=mergeConfirmedPayments(events,confirmed);
- const baseDocs=(snapshot?.documents??[]).filter(d=>(kind==='all'||(kind==='other'?d.recordType!=='invoice':d.recordType===kind))&&[d.name,d.abn,d.invoiceNumber,d.workPeriod].join(' ').toLowerCase().includes(search.toLowerCase()));
+ const baseDocs=(snapshot?.documents??[]).filter(d=>!isBaselineArchivedSnapshot(d)&&(kind==='all'||(kind==='other'?d.recordType!=='invoice':d.recordType===kind))&&[d.name,d.abn,d.invoiceNumber,d.workPeriod].join(' ').toLowerCase().includes(search.toLowerCase()));
  const scopedDocs=baseDocs.filter(d=>periodMode==='all'||(periodMode==='unknown'&&!invoicePeriod(d.workPeriod))||(periodMode==='payrun'&&period&&invoiceInPayrun(d,period.from,period.to)));
  const digest=snapshot?.sourceDigest??'';
  const laterDocs=dedicatedPayrun&&period?baseDocs.filter(d=>payrollWorkBucket(invoicePeriod(d.workPeriod),period.from,period.to,today)==='later'&&invoicePaymentSection(d,digest,effectiveEvents)==='to-pay'):[];

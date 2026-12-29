@@ -12,6 +12,7 @@ import {
   completeInternalAuthForUser,
   internalAuthFailureMessage
 } from "@/lib/auth/contractor-link";
+import { safeInternalPath } from "@/lib/auth/safe-next";
 
 const loginMessages = {
   invalid: "Invalid email or password.",
@@ -176,19 +177,23 @@ export async function login(formData: FormData) {
     redirectReason: "authorized"
   });
 
-  redirect(authResult.role === "worker" ? "/contractor-invoice" : "/office");
+  const fallback = authResult.role === "worker" ? "/contractor-invoice" : "/office";
+  redirect(safeInternalPath(String(formData.get("next") ?? ""), fallback));
 }
 
-export async function loginWithGoogle() {
+export async function loginWithGoogle(formData: FormData) {
   if (!isSupabaseConfigured()) {
     redirectToLogin("supabase_not_configured", supabaseSetupMessage);
   }
 
+  const next = safeInternalPath(String(formData.get("next") ?? ""), "");
   const supabase = await createServerSupabaseClient();
+  const callback = new URL(getAuthCallbackUrl());
+  if (next) callback.searchParams.set("next", next);
   const { data, error } = await supabase.auth.signInWithOAuth({
     provider: "google",
     options: {
-      redirectTo: getAuthCallbackUrl()
+      redirectTo: callback.toString()
     }
   });
 

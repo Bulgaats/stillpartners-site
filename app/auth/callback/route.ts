@@ -5,6 +5,7 @@ import {
   completeInternalAuthForUser,
   internalAuthFailureMessage
 } from "@/lib/auth/contractor-link";
+import { safeInternalPath } from "@/lib/auth/safe-next";
 
 export async function GET(request: NextRequest) {
   const requestUrl = new URL(request.url);
@@ -12,7 +13,7 @@ export async function GET(request: NextRequest) {
   const tokenHash = requestUrl.searchParams.get("token_hash");
   const type = requestUrl.searchParams.get("type");
   const nextParam = requestUrl.searchParams.get("next") ?? "/dashboard";
-  const next = nextParam.startsWith("/") && !nextParam.startsWith("//") ? nextParam : "/dashboard";
+  const next = safeInternalPath(nextParam, "/dashboard");
   const errorDescription =
     requestUrl.searchParams.get("error_description") ??
     requestUrl.searchParams.get("error");
