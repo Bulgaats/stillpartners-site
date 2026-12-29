@@ -10,10 +10,11 @@ import {
 } from './tonnage';
 import {
  HQ_HANDOFFS,billingTonnes,ceoReviewTotal,clientInvoiceMoneyLabel,emptyHqSummary,formatHqNumber,formatPerth,
- isExpiringSoon,isOpenClientDraft,isOpenClientInvoice,isOpenCompanyWork,isUnpaidWorkerInvoice,
- isUnreviewedInvoiceMail,snapshotNeedsPaymentReview,
+ isExpiringSoon,isOpenClientDraft,isOpenClientInvoice,isOpenCompanyWork,
+ isUnreviewedInvoiceMail,
  type HqRecord,type HqRoom,type HqSummary
 } from './hq-types';
+import {classifySnapshotInvoice,classifyWorkerInvoice} from './hq-finance';
 import {workspaceHref} from './hq-workspace';
 
 const hqOpsDaily=workspaceHref({room:'ops',view:'daily'});
@@ -174,9 +175,10 @@ export async function loadHqSummary(dbClient?:Awaited<ReturnType<typeof createSe
  const activeWorkers=workers.filter(row=>row.is_active!==false&&row.account_enabled!==false);
 
  const engagement=new Map(contractorSettings.map(row=>[text(row.worker_id),text(row.engagement_group,'regular')]));
- const unpaidWorker=workerInvoices.filter(row=>isUnpaidWorkerInvoice({status:text(row.status),payment_status:text(row.payment_status),paid_at:row.paid_at?text(row.paid_at):null}));
+ const unpaidWorker=workerInvoices.filter(row=>classifyWorkerInvoice(row,today,engagement.get(text(row.worker_id))==='occasional')==='unpaid'||classifyWorkerInvoice(row,today,engagement.get(text(row.worker_id))==='occasional')==='one-off');
  const unpaidRegular=unpaidWorker.filter(row=>engagement.get(text(row.worker_id))!=='occasional');
  const unpaidOccasional=unpaidWorker.filter(row=>engagement.get(text(row.worker_id))==='occasional');
+ const historicalWorker=workerInvoices.filter(row=>classifyWorkerInvoice(row,today,engagement.get(text(row.worker_id))==='occasional')==='historical');
  const openClientInvoices=clientInvoices.filter(row=>isOpenClientInvoice({payment_status:text(row.payment_status),paid_at:row.paid_at?text(row.paid_at):null}));
  const openDrafts=clientDrafts.filter(row=>isOpenClientDraft(text(row.status)));
  const unreviewedMail=invoiceMail.filter(row=>isUnreviewedInvoiceMail(text(row.status)));
@@ -184,10 +186,9 @@ export async function loadHqSummary(dbClient?:Awaited<ReturnType<typeof createSe
 
  const eventsForState=invoiceEvents as unknown as InvoiceEvent[];
  const snapshotDocs=snapshot?.snapshot.documents??[];
- const snapshotReview=snapshot?snapshotDocs.filter(doc=>{
-  if(doc.recordType!=='invoice'||doc.duplicateOf)return false;
-  return snapshotNeedsPaymentReview(invoiceState(doc,snapshot.digest,eventsForState).status);
- }):[];
+ const snapshotReview=snapshot?snapshotDocs.filter(doc=>classifySnapshotInvoice(doc,snapshot.digest,eventsForState,today)==='review'):[];
+ const historicalSnapshot=snapshot?snapshotDocs.filter(doc=>classifySnapshotInvoice(doc,snapshot.digest,eventsForState,today)==='historical'):[];
+ const historicalSettlement=historicalWorker.length+historicalSnapshot.length;
 
  const pendingInductions=inductions.filter(row=>{
   const status=text(row.status);
@@ -209,8 +210,8 @@ export async function loadHqSummary(dbClient?:Awaited<ReturnType<typeof createSe
  const auditExceptions=[
   unapprovedCount?{id:'unapproved-work',title:`Батлагдаагүй ажлын бүртгэл · ${unapprovedCount}`,detail:'Ажлын бүртгэл хараахан батлагдаагүй.',at:unapprovedRecent[0]?text(unapprovedRecent[0].updated_at):null,href:hqOpsDaily}:null,
   pendingInductions.length?{id:'inductions',title:`Индукц шалгах · ${pendingInductions.length}`,detail:'Индукц хүлээгдэж буй, дууссан эсвэл удахгүй дуусна.',at:pendingInductions[0]?text(pendingInductions[0].updated_at||pendingInductions[0].marked_at):null,href:hqHrInductions}:null,
-  unpaidWorker.length?{id:'unpaid-worker',title:`Төлөгдөөгүй гэрээт инвойс · ${unpaidWorker.length}`,detail:'Гэрээт инвойсын төлбөр бүртгэгдээгүй.',at:unpaidWorker[0]?text(unpaidWorker[0].updated_at):null,href:hqFinancePayrun}:null,
-  snapshotReview.length?{id:'snapshot-review',title:`Төлбөр баталгаажаагүй бүртгэл · ${snapshotReview.length}`,detail:'Тодорхойгүй төлбөрийг төлөгдөөгүй гэж үзэхгүй. Төлбөрийн дэлгэцээр шалгана.',at:snapshot?.exportedAt??null,href:hqFinancePayrun}:null,
+  unpaidWorker.length?{id:'unpaid-worker',title:`Төлөгдөөгүй гэрээт инвойс · ${unpaidWorker.length}`,detail:'Одоогийн мөчлөгт ирсэн, төлбөр бүртгэгдээгүй инвойс.',at:unpaidWorker[0]?text(unpaidWorker[0].updated_at):null,href:hqFinancePayrun}:null,
+  snapshotReview.length?{id:'snapshot-review',title:`Төлбөр баталгаажаагүй бүртгэл · ${snapshotReview.length}`,detail:'Одоогийн мөчлөгийн тодорхойгүй төлбөр. Unknown нь төлөгдөөгүй гэсэн үг биш.',at:snapshot?.exportedAt??null,href:hqFinancePayrun}:null,
   unreviewedMail.length?{id:'invoice-mail',title:`Хянаагүй инвойс имэйл · ${unreviewedMail.length}`,detail:'Инвойс имэйл хараахан илгээгдээгүй.',at:unreviewedMail[0]?text(unreviewedMail[0].created_at):null,href:hqFinanceIncoming}:null,
   incomingMailWork.length?{id:'incoming-mail',title:`Ирсэн имэйл хянах · ${incomingMailWork.length}`,detail:'Ирсэн имэйлийн ажил хяналт хүлээж байна.',at:incomingMailWork[0]?text(incomingMailWork[0].updated_at):null,href:hqArchiveMail}:null
  ].filter((item):item is NonNullable<typeof item>=>item!==null);
@@ -445,12 +446,13 @@ export async function loadHqSummary(dbClient?:Awaited<ReturnType<typeof createSe
   finance:room({
    id:'finance',label:'Санхүү',short:'Санхүү',
    count:unpaidWorker.length+snapshotReview.length+openClientInvoices.length+openDrafts.length+unreviewedMail.length,
-   warn:unpaidWorker.length+snapshotReview.length+openClientInvoices.length+openDrafts.length+unreviewedMail.length>0,
+   warn:unpaidWorker.length+snapshotReview.length+openClientInvoices.length+openDrafts.length+unreviewedMail.length>0||historicalSettlement>0,
    summary:'Ирсэн инвойс шалгалт, гэрээт болон харилцагчийн нээлттэй нэхэмжлэх, төлбөрийн үйл явдал, хянаагүй имэйл. Илгээсэн, шилжүүлэг, банкны орлого тусдаа.',
    metrics:[
-    {label:'14 хоногийн гэрээт инвойс',value:unavailable.includes('worker_invoices')||unavailable.includes('office_contractor_settings')?'Тодорхойгүй':formatHqNumber(unpaidRegular.length)},
-    {label:'Нэг удаагийн төлбөр',value:unavailable.includes('worker_invoices')||unavailable.includes('office_contractor_settings')?'Тодорхойгүй':formatHqNumber(unpaidOccasional.length)},
-    {label:'Төлбөр баталгаажаагүй',value:unavailable.includes('office_invoice_snapshots')?'Тодорхойгүй':formatHqNumber(snapshotReview.length),hint:'Тодорхойгүй нь төлөгдөөгүй гэсэн үг биш'},
+    {label:'Ирсэн, төлөгдөөгүй',value:unavailable.includes('worker_invoices')||unavailable.includes('office_contractor_settings')?'Тодорхойгүй':formatHqNumber(unpaidRegular.length),hint:'14 хоногийн мөчлөг'},
+    {label:'Нэг удаагийн төлбөр',value:unavailable.includes('worker_invoices')||unavailable.includes('office_contractor_settings')?'Тодорхойгүй':formatHqNumber(unpaidOccasional.length),hint:'14 хоногийн мөчлөгөөс тусдаа'},
+    {label:'Түүхэн тэмдэглэл',value:unavailable.includes('worker_invoices')&&unavailable.includes('office_invoice_snapshots')?'Тодорхойгүй':formatHqNumber(historicalSettlement),hint:'Төлөгдөөгүй дохио биш. Эзэмшигч нэг удаа тэмдэглэнэ'},
+    {label:'Төлбөр баталгаажаагүй',value:unavailable.includes('office_invoice_snapshots')?'Тодорхойгүй':formatHqNumber(snapshotReview.length),hint:'Одоогийн мөчлөг. Тодорхойгүй нь төлөгдөөгүй гэсэн үг биш'},
     {label:'Нээлттэй харилцагч инвойс',value:unavailable.includes('client_invoices')||unavailable.includes('office_client_drafts')?'Тодорхойгүй':formatHqNumber(openClientInvoices.length+openDrafts.length)},
     {label:'Төлбөрийн үйл явдал',value:unavailable.includes('office_invoice_events')?'Тодорхойгүй':formatHqNumber(paymentEvents.length)},
     {label:'Хянаагүй инвойс имэйл',value:unavailable.includes('office_invoice_mail')?'Тодорхойгүй':formatHqNumber(unreviewedMail.length+incomingMailWork.length)}

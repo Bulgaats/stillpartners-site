@@ -16,6 +16,7 @@ import {InvoiceReconciliation} from './invoice-reconciliation';
 import {IntakeTabs} from '@/app/office/payrun/intake-tabs';
 import {HqDecisionActions} from './hq-decision-actions';
 import {HqTenderBrief} from './hq-tender-brief';
+import {HqHistoricalSettlement} from './hq-historical-settlement';
 import {invoicePaymentSection,invoiceState} from '@/lib/office/invoice-events';
 import {snapshotNeedsPaymentReview,type HqSummary} from '@/lib/office/hq-types';
 import {billingTonnes,formatHqNumber} from '@/lib/office/hq-types';
@@ -217,6 +218,7 @@ export function HqDepartmentWork({
    </form>}
    {target.view==='payrun'&&bundle?.financeError&&<p className="hq-error" role="alert">{bundle.financeError}</p>}
    {target.view==='payrun'&&bundle&&!bundle.finance&&<p className="hq-empty">Санхүүгийн бүртгэл зөвхөн эзэмшигчид нээлттэй.</p>}
+   {target.view==='payrun'&&bundle?.finance&&<HqHistoricalSettlement/>}
    {target.view==='payrun'&&bundle?.finance&&<Suspense fallback={<p className="hq-empty" role="status">Төлбөрийн дэлгэц нээж байна…</p>}><div className="ember hq-embed">
     <InvoiceRegister key={payday} data={bundle.data} snapshot={bundle.snapshot} events={bundle.invoiceEvents} today={bundle.today} sync={bundle.macSync} dedicatedPayrun initialPayday={payday}/>
     <section id="live-invoices" className="ember-panel">
