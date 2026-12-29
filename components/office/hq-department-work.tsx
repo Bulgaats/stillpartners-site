@@ -16,7 +16,7 @@ import {InvoiceReconciliation} from './invoice-reconciliation';
 import {IntakeTabs} from '@/app/office/payrun/intake-tabs';
 import {HqDecisionActions} from './hq-decision-actions';
 import {HqTenderBrief} from './hq-tender-brief';
-import {HqHistoricalSettlement} from './hq-historical-settlement';
+import {isBaselineArchivedSnapshot} from '@/lib/office/invoice-baseline';
 import {invoicePaymentSection,invoiceState} from '@/lib/office/invoice-events';
 import {snapshotNeedsPaymentReview,type HqSummary} from '@/lib/office/hq-types';
 import {billingTonnes,formatHqNumber} from '@/lib/office/hq-types';
@@ -155,11 +155,11 @@ export function HqDepartmentWork({
  const paymentDecisions=(board?.decisions??[]).filter(item=>item.status==='pending'&&(item.action==='payment'||/инвойс|төлбөр|invoice|pay/i.test(`${item.title} ${item.detail} ${item.target}`)));
  const paidDocs=useMemo(()=>{
   if(!bundle?.snapshot)return [];
-  return bundle.snapshot.documents.filter(doc=>invoicePaymentSection(doc,bundle.snapshot!.sourceDigest,bundle.invoiceEvents)==='paid');
+  return bundle.snapshot.documents.filter(doc=>isBaselineArchivedSnapshot(doc)||invoicePaymentSection(doc,bundle.snapshot!.sourceDigest,bundle.invoiceEvents)==='paid');
  },[bundle]);
  const reviewDocs=useMemo(()=>{
   if(!bundle?.snapshot)return [];
-  return bundle.snapshot.documents.filter(doc=>snapshotNeedsPaymentReview(invoiceState(doc,bundle.snapshot!.sourceDigest,bundle.invoiceEvents).status));
+  return bundle.snapshot.documents.filter(doc=>!isBaselineArchivedSnapshot(doc)&&snapshotNeedsPaymentReview(invoiceState(doc,bundle.snapshot!.sourceDigest,bundle.invoiceEvents).status));
  },[bundle]);
 
  const showBundle=needsBundle(target)||needsMail(target);
@@ -218,7 +218,6 @@ export function HqDepartmentWork({
    </form>}
    {target.view==='payrun'&&bundle?.financeError&&<p className="hq-error" role="alert">{bundle.financeError}</p>}
    {target.view==='payrun'&&bundle&&!bundle.finance&&<p className="hq-empty">Санхүүгийн бүртгэл зөвхөн эзэмшигчид нээлттэй.</p>}
-   {target.view==='payrun'&&bundle?.finance&&<HqHistoricalSettlement/>}
    {target.view==='payrun'&&bundle?.finance&&<Suspense fallback={<p className="hq-empty" role="status">Төлбөрийн дэлгэц нээж байна…</p>}><div className="ember hq-embed">
     <InvoiceRegister key={payday} data={bundle.data} snapshot={bundle.snapshot} events={bundle.invoiceEvents} today={bundle.today} sync={bundle.macSync} dedicatedPayrun initialPayday={payday}/>
     <section id="live-invoices" className="ember-panel">
@@ -289,7 +288,7 @@ export function HqDepartmentWork({
    </section>}
    {target.view==='documents'&&bundle&&<div className="ember hq-embed"><DocumentCatalog data={bundle.data} today={bundle.today}/></div>}
    {target.view==='paid'&&<>
-    <p className="hq-summary">Төлсөн инвойс архивт нэг удаа хадгалагдана. Төлбөрийн төлөв эндээс өөрчлөгдөхгүй.</p>
+    <p className="hq-summary">2026-12-29-ээс өмнөх гэрээт инвойс энд төлөгдсөн түүхээр харагдана. Төлбөрийн төлөв эндээс өөрчлөгдөхгүй.</p>
     {paidDocs.length?paidDocs.map(doc=><article className="hq-task" key={doc.id}><strong>{doc.name||'Нийлүүлэгч'} · {doc.invoiceNumber||'Дугааргүй'}</strong><p>{money(doc.amountCents)} · {doc.workPeriod||'Хугацаа тодорхойгүй'}</p></article>):<p className="hq-empty">{bundle?'Төлсөн инвойс алга.':'Бүртгэл уншиж байна…'}</p>}
    </>}
    {target.view==='mail'&&bundle&&<div className="ember hq-embed"><WorkMail key="mail" connected={!!bundle.mail?.connected}/></div>}

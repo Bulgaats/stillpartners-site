@@ -15,6 +15,7 @@ import {
  type HqRecord,type HqRoom,type HqSummary
 } from './hq-types';
 import {classifySnapshotInvoice,classifyWorkerInvoice} from './hq-finance';
+import {isPostCutoffMail} from './invoice-baseline';
 import {workspaceHref} from './hq-workspace';
 
 const hqOpsDaily=workspaceHref({room:'ops',view:'daily'});
@@ -178,17 +179,14 @@ export async function loadHqSummary(dbClient?:Awaited<ReturnType<typeof createSe
  const unpaidWorker=workerInvoices.filter(row=>classifyWorkerInvoice(row,today,engagement.get(text(row.worker_id))==='occasional')==='unpaid'||classifyWorkerInvoice(row,today,engagement.get(text(row.worker_id))==='occasional')==='one-off');
  const unpaidRegular=unpaidWorker.filter(row=>engagement.get(text(row.worker_id))!=='occasional');
  const unpaidOccasional=unpaidWorker.filter(row=>engagement.get(text(row.worker_id))==='occasional');
- const historicalWorker=workerInvoices.filter(row=>classifyWorkerInvoice(row,today,engagement.get(text(row.worker_id))==='occasional')==='historical');
  const openClientInvoices=clientInvoices.filter(row=>isOpenClientInvoice({payment_status:text(row.payment_status),paid_at:row.paid_at?text(row.paid_at):null}));
  const openDrafts=clientDrafts.filter(row=>isOpenClientDraft(text(row.status)));
- const unreviewedMail=invoiceMail.filter(row=>isUnreviewedInvoiceMail(text(row.status)));
+ const unreviewedMail=invoiceMail.filter(row=>isUnreviewedInvoiceMail(text(row.status))&&isPostCutoffMail(text(row.created_at)));
  const paymentEvents=invoiceEvents.filter(row=>text(row.kind)==='payment');
 
  const eventsForState=invoiceEvents as unknown as InvoiceEvent[];
  const snapshotDocs=snapshot?.snapshot.documents??[];
  const snapshotReview=snapshot?snapshotDocs.filter(doc=>classifySnapshotInvoice(doc,snapshot.digest,eventsForState,today)==='review'):[];
- const historicalSnapshot=snapshot?snapshotDocs.filter(doc=>classifySnapshotInvoice(doc,snapshot.digest,eventsForState,today)==='historical'):[];
- const historicalSettlement=historicalWorker.length+historicalSnapshot.length;
 
  const pendingInductions=inductions.filter(row=>{
   const status=text(row.status);
@@ -202,7 +200,7 @@ export async function loadHqSummary(dbClient?:Awaited<ReturnType<typeof createSe
  const openWork=companyRecords.filter(row=>text(row.kind)==='work'&&isOpenCompanyWork(text(row.status)));
  const incomingMailWork=openWork.filter(row=>{
   const detection=row.detection as {rule?:string}|null;
-  return detection?.rule==='incoming_mail';
+  return detection?.rule==='incoming_mail'&&isPostCutoffMail(text(row.updated_at||row.created_at));
  });
  const tenderItems=(tenders.snapshot.opportunities??[]).filter(item=>item.state!=='closed'&&item.state!=='not_seen');
  const openSalesItems=tenderItems.length+openWork.length;
@@ -446,13 +444,12 @@ export async function loadHqSummary(dbClient?:Awaited<ReturnType<typeof createSe
   finance:room({
    id:'finance',label:'Санхүү',short:'Санхүү',
    count:unpaidWorker.length+snapshotReview.length+openClientInvoices.length+openDrafts.length+unreviewedMail.length,
-   warn:unpaidWorker.length+snapshotReview.length+openClientInvoices.length+openDrafts.length+unreviewedMail.length>0||historicalSettlement>0,
+   warn:unpaidWorker.length+snapshotReview.length+openClientInvoices.length+openDrafts.length+unreviewedMail.length>0,
    summary:'Ирсэн инвойс шалгалт, гэрээт болон харилцагчийн нээлттэй нэхэмжлэх, төлбөрийн үйл явдал, хянаагүй имэйл. Илгээсэн, шилжүүлэг, банкны орлого тусдаа.',
    metrics:[
     {label:'Ирсэн, төлөгдөөгүй',value:unavailable.includes('worker_invoices')||unavailable.includes('office_contractor_settings')?'Тодорхойгүй':formatHqNumber(unpaidRegular.length),hint:'14 хоногийн мөчлөг'},
     {label:'Нэг удаагийн төлбөр',value:unavailable.includes('worker_invoices')||unavailable.includes('office_contractor_settings')?'Тодорхойгүй':formatHqNumber(unpaidOccasional.length),hint:'14 хоногийн мөчлөгөөс тусдаа'},
-    {label:'Түүхэн тэмдэглэл',value:unavailable.includes('worker_invoices')&&unavailable.includes('office_invoice_snapshots')?'Тодорхойгүй':formatHqNumber(historicalSettlement),hint:'Төлөгдөөгүй дохио биш. Эзэмшигч нэг удаа тэмдэглэнэ'},
-    {label:'Төлбөр баталгаажаагүй',value:unavailable.includes('office_invoice_snapshots')?'Тодорхойгүй':formatHqNumber(snapshotReview.length),hint:'Одоогийн мөчлөг. Тодорхойгүй нь төлөгдөөгүй гэсэн үг биш'},
+    {label:'Төлбөр баталгаажаагүй',value:unavailable.includes('office_invoice_snapshots')?'Тодорхойгүй':formatHqNumber(snapshotReview.length),hint:'Зөвхөн 2026-12-29-ээс хойш ирсэн инвойс. Unknown нь төлөгдөөгүй гэсэн үг биш'},
     {label:'Нээлттэй харилцагч инвойс',value:unavailable.includes('client_invoices')||unavailable.includes('office_client_drafts')?'Тодорхойгүй':formatHqNumber(openClientInvoices.length+openDrafts.length)},
     {label:'Төлбөрийн үйл явдал',value:unavailable.includes('office_invoice_events')?'Тодорхойгүй':formatHqNumber(paymentEvents.length)},
     {label:'Хянаагүй инвойс имэйл',value:unavailable.includes('office_invoice_mail')?'Тодорхойгүй':formatHqNumber(unreviewedMail.length+incomingMailWork.length)}

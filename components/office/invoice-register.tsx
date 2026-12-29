@@ -3,6 +3,7 @@ import {useSearchParams} from 'next/navigation';
 import {PayrunSummary} from './payrun-summary';
 import {upcomingPayday,payrunPeriod,invoiceInPayrun,isRegularPayday,payrollWorkBucket} from '@/lib/office/payrun';
 import {invoicePeriod} from '@/lib/office/reconciliation';
+import {isBaselineArchivedSnapshot} from '@/lib/office/invoice-baseline';
 import {paymentReadiness} from '@/lib/office/payment-readiness';
 import {validDate} from '@/lib/office/foundation';
 import {InvoiceReconciliation} from "./invoice-reconciliation";
@@ -29,7 +30,7 @@ export function InvoiceRegister({snapshot,events,today,sync,data,dedicatedPayrun
  async function copyDescription(value:string){try{await navigator.clipboard.writeText(value);setNotice('Гүйлгээний утгыг хууллаа.');}catch{setNotice('Хуулж чадсангүй. Харагдаж буй инвойсын дугаарыг сонгоод хуулна уу.');}}
  function selectPaymentSection(section:'to-pay'|'paid'|'archived'|'later'){setPaymentSection(section);requestAnimationFrame(()=>{listHeading.current?.scrollIntoView({block:'center'});listHeading.current?.focus({preventScroll:true});});}
  const effectiveEvents=mergeConfirmedPayments(events,confirmed);
- const baseDocs=(snapshot?.documents??[]).filter(d=>(kind==='all'||(kind==='other'?d.recordType!=='invoice':d.recordType===kind))&&[d.name,d.abn,d.invoiceNumber,d.workPeriod].join(' ').toLowerCase().includes(search.toLowerCase()));
+ const baseDocs=(snapshot?.documents??[]).filter(d=>!isBaselineArchivedSnapshot(d)&&(kind==='all'||(kind==='other'?d.recordType!=='invoice':d.recordType===kind))&&[d.name,d.abn,d.invoiceNumber,d.workPeriod].join(' ').toLowerCase().includes(search.toLowerCase()));
  const scopedDocs=baseDocs.filter(d=>periodMode==='all'||(periodMode==='unknown'&&!invoicePeriod(d.workPeriod))||(periodMode==='payrun'&&period&&invoiceInPayrun(d,period.from,period.to)));
  const digest=snapshot?.sourceDigest??'';
  const laterDocs=dedicatedPayrun&&period?baseDocs.filter(d=>payrollWorkBucket(invoicePeriod(d.workPeriod),period.from,period.to,today)==='later'&&invoicePaymentSection(d,digest,effectiveEvents)==='to-pay'):[];

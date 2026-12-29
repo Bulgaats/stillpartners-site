@@ -1,8 +1,6 @@
-import {addIsoDays} from '../operations/dates';
-import {invoicePeriod} from './reconciliation';
 import {invoiceState,type InvoiceEvent} from './invoice-events';
-import {latestPayday,payrunPeriod} from './payrun';
 import {isUnpaidWorkerInvoice} from './hq-types';
+import {isBaselineArchivedSnapshot,isBaselineArchivedWorkerInvoice,isBaselineException} from './invoice-baseline';
 import type {InvoiceSnapshot} from './invoice-snapshot';
 
 export type WorkerInvoiceLike={
@@ -20,19 +18,6 @@ export type WorkerInvoiceLike={
  total?:unknown;
 };
 
-export function financeCurrentWindow(today:string){
- const latest=latestPayday(today);
- const previous=addIsoDays(latest,-14);
- const current=payrunPeriod(latest);
- const prior=payrunPeriod(previous);
- return {from:prior?.from??current?.from??today,to:current?.to??today};
-}
-
-export function isHistoricalPeriod(periodEnd:string|null|undefined,today:string){
- if(!periodEnd||!/^\d{4}-\d{2}-\d{2}$/.test(periodEnd))return false;
- return periodEnd<financeCurrentWindow(today).from;
-}
-
 export function workerInvoiceUnpaid(row:WorkerInvoiceLike){
  return isUnpaidWorkerInvoice({
   status:row.status==null?'':String(row.status),
@@ -42,19 +27,18 @@ export function workerInvoiceUnpaid(row:WorkerInvoiceLike){
 }
 
 export function classifyWorkerInvoice(row:WorkerInvoiceLike,today:string,occasional:boolean){
+ void today;
+ if(isBaselineArchivedWorkerInvoice(row))return 'archived' as const;
+ if(!workerInvoiceUnpaid(row)&&!isBaselineException(row.invoice_number?String(row.invoice_number):''))return 'settled' as const;
  if(!workerInvoiceUnpaid(row))return 'settled' as const;
- const end=row.period_end?String(row.period_end):'';
- if(isHistoricalPeriod(end,today))return 'historical' as const;
  return occasional?'one-off' as const:'unpaid' as const;
 }
 
 export function classifySnapshotInvoice(doc:InvoiceSnapshot['documents'][number],digest:string,events:InvoiceEvent[],today:string){
+ void today;
  if(doc.recordType!=='invoice'||doc.duplicateOf)return 'ignored' as const;
+ if(isBaselineArchivedSnapshot(doc))return 'archived' as const;
  const state=invoiceState(doc,digest,events);
  if(state.status==='Paid'||state.status==='Archived')return 'settled' as const;
- const period=invoicePeriod(doc.workPeriod);
- if(period&&isHistoricalPeriod(period.to,today))return 'historical' as const;
  return 'review' as const;
 }
-
-export const HISTORICAL_SETTLEMENT_NOTE='Owner marked Paid: historical settlement confirmed by owner. No separate bank transfer amount was entered.';
